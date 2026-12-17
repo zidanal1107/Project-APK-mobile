@@ -1,7 +1,8 @@
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { FinanceItem } from "../../context/AppContext";
+import type { FinanceItem } from "../../types/finance";
+import { formatDisplayDate } from "../../utils/finance";
 
 interface TransactionItemProps {
   item: FinanceItem;
@@ -41,8 +42,14 @@ export default function TransactionItem({
 
           <View className="flex-row items-center gap-2 mt-0.5">
             <Text className="text-[11px] text-slate-400">
-              {item.date}
+              {formatDisplayDate(item.date)}
             </Text>
+
+            {item.pendingSync ? (
+              <Text className="text-[10px] font-bold text-amber-600">
+                Menunggu sinkron
+              </Text>
+            ) : null}
 
             {item.kategori ? (
               <Text className="text-[10px] bg-blue-50 text-blue-700 font-bold px-2 py-0.2 rounded-md">

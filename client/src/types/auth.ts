@@ -1,7 +1,12 @@
+export type PaymentPlan = "1_bulan" | "1_tahun";
+
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  isPaid: boolean;
+  paymentPlan: PaymentPlan | null;
+  paidUntil: string | null;
 }
 
 export interface AuthResponse {

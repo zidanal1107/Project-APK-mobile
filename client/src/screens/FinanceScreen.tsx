@@ -3,6 +3,8 @@ import {
   View,
   Text,
   ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
   Alert,
   Platform,
 } from "react-native";
@@ -10,6 +12,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp, type FinanceItem } from "../context/AppContext";
+import { useAuth } from "../context/AuthContext";
+import ExportMenu from "../components/ExportMenu";
+import {
+  exportFinanceCSV,
+  exportFinancePDF,
+} from "../services/exportService";
 
 import BalanceCard from "../components/finance/BalanceCard";
 import FinanceActions from "../components/finance/FinanceActions";
@@ -26,7 +34,13 @@ export default function FinanceScreen() {
     addFinance,
     updateFinance,
     deleteFinance,
+    isLoading,
+    error,
+    refresh,
   } = useApp();
+  const { user } = useAuth();
+
+  const [exportVisible, setExportVisible] = useState(false);
 
   // Filter State
   const [filter, setFilter] = useState<TransactionType>("semua");
@@ -59,20 +73,12 @@ export default function FinanceScreen() {
     amount: number;
     type: "pemasukan" | "pengeluaran";
     kategori: string;
+    date: string;
   }) => {
     if (editingItem) {
-      await updateFinance(editingItem.id, {
-        ...data,
-        date: editingItem.date,
-      });
+      await updateFinance(editingItem.id, data);
     } else {
-      await addFinance({
-        ...data,
-        date: new Date().toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "short",
-        }),
-      });
+      await addFinance(data);
     }
   };
 
@@ -131,15 +137,66 @@ export default function FinanceScreen() {
     return true;
   });
 
+  const openExport = () => {
+    if (!user?.isPaid) {
+      Alert.alert(
+        "Fitur Paket Pro",
+        "Aktifkan paket AI lewat halaman Asisten untuk mengekspor data.",
+      );
+      return;
+    }
+
+    setExportVisible(true);
+  };
+
+  const handleExport = async (format: "pdf" | "csv") => {
+    setExportVisible(false);
+
+    try {
+      if (format === "pdf") await exportFinancePDF(finances);
+      else await exportFinanceCSV(finances);
+    } catch (error) {
+      console.error("Gagal mengekspor keuangan:", error);
+      Alert.alert(
+        "Gagal",
+        `Transaksi tidak berhasil diekspor: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-blue-50/40">
       {/* Header */}
-      <FinanceHeader />
+      <FinanceHeader onExport={openExport} />
 
       <ScrollView
         className="flex-1 px-5 pt-4"
         showsVerticalScrollIndicator={false}
       >
+        {/* Status sinkronisasi */}
+        {isLoading ? (
+          <View className="mb-3 flex-row items-center gap-2">
+            <ActivityIndicator size="small" color="#2563EB" />
+            <Text className="text-[11px] text-slate-500">
+              Menyinkronkan data...
+            </Text>
+          </View>
+        ) : null}
+
+        {error ? (
+          <View className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+            <Text className="text-[11px] text-amber-800">{error}</Text>
+            <TouchableOpacity
+              onPress={() => void refresh()}
+              className="mt-1 self-start"
+            >
+              <Text className="text-[11px] font-bold text-amber-900">
+                Coba sinkron ulang
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {/* Saldo */}
         <BalanceCard
           totalSaldo={totalSaldo}
@@ -174,6 +231,26 @@ export default function FinanceScreen() {
         transactionType={transactionType}
         onClose={() => setModalVisible(false)}
         onSave={handleSaveFinance}
+      />
+
+      <ExportMenu
+        visible={exportVisible}
+        title="Ekspor Keuangan"
+        onClose={() => setExportVisible(false)}
+        options={[
+          {
+            label: "PDF",
+            description: "Laporan saldo & transaksi",
+            icon: "📄",
+            onPress: () => void handleExport("pdf"),
+          },
+          {
+            label: "CSV",
+            description: "Transaksi untuk Excel / Sheets",
+            icon: "📊",
+            onPress: () => void handleExport("csv"),
+          },
+        ]}
       />
     </SafeAreaView>
   );

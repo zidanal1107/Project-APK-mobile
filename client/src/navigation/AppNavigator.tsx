@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import HomeScreen from '../screens/HomeScreen';
 import ScheduleScreen from '../screens/ScheduleScreen';
+import AcademicScreen from '../screens/AcademicScreen';
 import ChatbotScreen from '../screens/ChatbotScreen';
 import FinanceScreen from '../screens/FinanceScreen';
 import SettingsScreen from '../screens/SettingsScreen';
@@ -45,6 +46,8 @@ export default function AppNavigator() {
             iconName = focused ? 'calendar' : 'calendar-outline';
           } else if (route.name === 'Chatbot') {
             iconName = focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline';
+          } else if (route.name === 'Academic') {
+            iconName = focused ? 'stats-chart' : 'stats-chart-outline';
           } else if (route.name === 'Finance') {
             iconName = focused ? 'wallet' : 'wallet-outline';
           } else if (route.name === 'Settings') {
@@ -69,6 +72,11 @@ export default function AppNavigator() {
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: 'Beranda' }} />
       <Tab.Screen name="Schedule" component={ScheduleScreen} options={{ tabBarLabel: 'Jadwal' }} />
+      <Tab.Screen
+        name="Academic"
+        component={AcademicScreen}
+        options={{ tabBarLabel: 'Akademik' }}
+      />
       <Tab.Screen name="Chatbot" component={ChatbotScreen} options={{ tabBarLabel: 'Asisten' }} />
       <Tab.Screen name="Finance" component={FinanceScreen} options={{ tabBarLabel: 'Keuangan' }} />
       <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarLabel: 'Setting' }} />

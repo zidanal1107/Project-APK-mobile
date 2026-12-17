@@ -19,3 +19,5 @@ __pycache__/
 **/*.local
 **/*.git
 **/*.DS_Store
+
+*.txt

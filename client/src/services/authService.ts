@@ -1,5 +1,7 @@
 import axios from "axios";
 
+import { API_BASE_URL } from "./apiConfig";
+
 import {
   getItem,
   setItem,
@@ -13,14 +15,15 @@ import type {
   RegisterPayload,
 } from "../types/auth";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
-
-if (!API_URL) {
-  console.warn("EXPO_PUBLIC_API_URL belum dikonfigurasi.");
+if (!process.env.EXPO_PUBLIC_API_URL) {
+  console.warn(
+    "EXPO_PUBLIC_API_URL belum dikonfigurasi, memakai URL default per platform.",
+  );
 }
 
 const api = axios.create({
-  baseURL: API_URL,
+  // apiConfig menambahkan "/api" bila belum ada, seperti chatService.
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     "Content-Type": "application/json",

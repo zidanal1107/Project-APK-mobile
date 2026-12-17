@@ -9,4 +9,8 @@ export interface ScheduleItem {
   hari: string;
   jamDibuat: string;
   type: "akademik" | "non-akademik";
+
+  // Hanya dipakai di perangkat untuk data yang belum tersinkron.
+  pendingSync?: boolean;
+  pendingDelete?: boolean;
 }

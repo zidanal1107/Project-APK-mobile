@@ -29,13 +29,13 @@ function RootNavigation() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <AppProvider>
           <NavigationContainer>
             <RootNavigation />
           </NavigationContainer>
-        </AuthProvider>
-      </AppProvider>
+        </AppProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

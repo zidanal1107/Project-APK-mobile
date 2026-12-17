@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -22,6 +23,7 @@ interface AuthContextType {
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<AuthUser | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -67,6 +69,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setUser(null);
   }
 
+  // Ambil ulang status langganan dari server. Dipanggil saat halaman chat
+  // dibuka agar perubahan status di database langsung terlihat.
+  const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
+    try {
+      const profile = await getProfile();
+      setUser(profile);
+      return profile;
+    } catch (error) {
+      console.warn("Gagal menyegar profil pengguna:", error);
+      return null;
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -76,6 +91,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         login,
         register,
         logout,
+        refreshUser,
       }}
     >
       {children}

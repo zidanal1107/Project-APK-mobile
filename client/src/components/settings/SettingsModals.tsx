@@ -8,9 +8,10 @@ import {
   Switch,
 } from "react-native";
 
-import type {
-  AppSettings,
-  NotificationSettings,
+import {
+  SEMESTERS,
+  type AppSettings,
+  type NotificationSettings,
 } from "../../services/settingsService";
 
 interface SettingsModalsProps {
@@ -32,17 +33,6 @@ interface SettingsModalsProps {
     notification: NotificationSettings
   ) => void;
 }
-
-const SEMESTERS = [
-  "Semester 1",
-  "Semester 2",
-  "Semester 3",
-  "Semester 4",
-  "Semester 5",
-  "Semester 6",
-  "Semester 7",
-  "Semester 8",
-];
 
 const REMINDER_OPTIONS = [
   { label: "5 menit", value: 5 },

@@ -11,7 +11,8 @@ import {
   Alert,
 } from "react-native";
 
-import { FinanceItem } from "../../context/AppContext";
+import type { FinanceItem } from "../../types/finance";
+import { isISODate, toISODate } from "../../utils/finance";
 
 import {
   KATEGORI_PEMASUKAN,
@@ -25,6 +26,7 @@ interface FinanceFormData {
   amount: number;
   type: TransactionType;
   kategori: string;
+  date: string;
 }
 
 interface FinanceFormModalProps {
@@ -44,6 +46,7 @@ export default function FinanceFormModal({
 }: FinanceFormModalProps) {
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(toISODate());
   const [kategori, setKategori] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -54,6 +57,9 @@ export default function FinanceFormModal({
     if (editingItem) {
       setTitle(editingItem.title);
       setAmount(editingItem.amount.toString());
+      setDate(
+        isISODate(editingItem.date) ? editingItem.date : toISODate(),
+      );
       setKategori(
         editingItem.kategori ||
           (editingItem.type === "pemasukan"
@@ -63,6 +69,7 @@ export default function FinanceFormModal({
     } else {
       setTitle("");
       setAmount("");
+      setDate(toISODate());
       setKategori(
         transactionType === "pemasukan"
           ? KATEGORI_PEMASUKAN[0]
@@ -92,6 +99,14 @@ export default function FinanceFormModal({
       return;
     }
 
+    if (!isISODate(date)) {
+      Alert.alert(
+        "Perhatian",
+        "Tanggal harus diisi dengan format YYYY-MM-DD, misalnya 2026-12-17."
+      );
+      return;
+    }
+
     try {
       setIsSaving(true);
 
@@ -100,6 +115,7 @@ export default function FinanceFormModal({
         amount: numericAmount,
         type: transactionType,
         kategori: kategori || "Lainnya",
+        date,
       });
 
       onClose();
@@ -111,7 +127,12 @@ export default function FinanceFormModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -151,6 +172,22 @@ export default function FinanceFormModal({
                 keyboardType="numeric"
                 className="bg-blue-50/60 border border-blue-200 rounded-xl p-3 mb-3 text-sm"
               />
+
+              {/* Tanggal */}
+              <Text className="text-xs font-semibold text-slate-600 mb-1">
+                Tanggal Transaksi
+              </Text>
+
+              <TextInput
+                placeholder="2026-12-17"
+                value={date}
+                onChangeText={setDate}
+                className="bg-blue-50/60 border border-blue-200 rounded-xl p-3 mb-1 text-sm"
+              />
+
+              <Text className="text-[10px] text-slate-400 mb-3">
+                Format: YYYY-MM-DD
+              </Text>
 
               {/* Kategori */}
               <Text className="text-xs font-semibold text-slate-600 mb-1.5">

@@ -8,11 +8,20 @@ import {
   TextInput,
   Alert,
   Platform,
+  ActivityIndicator,
   KeyboardAvoidingView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp, ScheduleItem } from "../context/AppContext";
+import { useAuth } from "../context/AuthContext";
+import ExportMenu from "../components/ExportMenu";
+import {
+  exportScheduleCSV,
+  exportSchedulePDF,
+} from "../services/exportService";
 import { Ionicons } from "@expo/vector-icons";
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const HARI_LIST = [
   "Senin",
@@ -25,7 +34,18 @@ const HARI_LIST = [
 ];
 
 export default function ScheduleScreen() {
-  const { schedules, addSchedule, updateSchedule, deleteSchedule } = useApp();
+  const {
+    schedules,
+    addSchedule,
+    updateSchedule,
+    deleteSchedule,
+    isLoading,
+    error,
+    refresh,
+  } = useApp();
+  const { user } = useAuth();
+
+  const [exportVisible, setExportVisible] = useState(false);
   const [tab, setTab] = useState<"akademik" | "non-akademik">("akademik");
   const [modalVisible, setModalVisible] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -39,6 +59,17 @@ export default function ScheduleScreen() {
   const [dosen, setDosen] = useState("");
   const [ruangan, setRuangan] = useState("");
 
+  // Di web, react-native-web kadang mengira ada dua touch aktif jika Modal
+  // dipasang tepat saat touch belum selesai. Tunda pembukaan satu tick.
+  const showModal = () => {
+    if (Platform.OS === "web") {
+      setTimeout(() => setModalVisible(true), 0);
+      return;
+    }
+
+    setModalVisible(true);
+  };
+
   const openAddModal = () => {
     setEditingId(null);
     setName("");
@@ -48,7 +79,7 @@ export default function ScheduleScreen() {
     setItemClass("");
     setDosen("");
     setRuangan("");
-    setModalVisible(true);
+    showModal();
   };
 
   const openEditModal = (item: ScheduleItem) => {
@@ -60,7 +91,7 @@ export default function ScheduleScreen() {
     setItemClass(item.class || "");
     setDosen(item.dosen || "");
     setRuangan(item.ruangan);
-    setModalVisible(true);
+    showModal();
   };
 
   const handleSave = async () => {
@@ -68,6 +99,22 @@ export default function ScheduleScreen() {
       Alert.alert(
         "Perhatian",
         "Nama, Jam Mulai, Selesai, dan Ruangan/Lokasi wajib diisi!",
+      );
+      return;
+    }
+
+    if (!TIME_PATTERN.test(start) || !TIME_PATTERN.test(end)) {
+      Alert.alert(
+        "Perhatian",
+        "Jam harus berformat HH:mm, misalnya 08:00.",
+      );
+      return;
+    }
+
+    if (start >= end) {
+      Alert.alert(
+        "Perhatian",
+        "Jam selesai harus setelah jam mulai.",
       );
       return;
     }
@@ -83,13 +130,21 @@ export default function ScheduleScreen() {
       type: tab,
     };
 
-    if (editingId) {
-      await updateSchedule(editingId, payload);
-    } else {
-      await addSchedule(payload);
-    }
+    try {
+      if (editingId) {
+        await updateSchedule(editingId, payload);
+      } else {
+        await addSchedule(payload);
+      }
 
-    setModalVisible(false);
+      setModalVisible(false);
+    } catch (saveError) {
+      console.error("Gagal menyimpan jadwal:", saveError);
+      Alert.alert(
+        "Gagal",
+        "Jadwal belum tersimpan. Silakan coba lagi.",
+      );
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -113,6 +168,34 @@ export default function ScheduleScreen() {
   };
 
   const filteredSchedules = schedules.filter((s) => s.type === tab);
+
+  const openExport = () => {
+    if (!user?.isPaid) {
+      Alert.alert(
+        "Fitur Paket Pro",
+        "Aktifkan paket AI lewat halaman Asisten untuk mengekspor data.",
+      );
+      return;
+    }
+
+    setExportVisible(true);
+  };
+
+  const handleExport = async (format: "pdf" | "csv") => {
+    setExportVisible(false);
+
+    try {
+      if (format === "pdf") await exportSchedulePDF(schedules);
+      else await exportScheduleCSV(schedules);
+    } catch (error) {
+      console.error("Gagal mengekspor jadwal:", error);
+      Alert.alert(
+        "Gagal",
+        `Jadwal tidak berhasil diekspor: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
+
   return (
     <SafeAreaView style={{ flex: 1 }} className="flex-1 bg-blue-50/40">
       {/* Header */}
@@ -125,12 +208,21 @@ export default function ScheduleScreen() {
             Siap terhubung ke alarm pengingat
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={openAddModal}
-          className="bg-blue-600 px-3.5 py-2 rounded-xl active:bg-blue-700"
-        >
-          <Text className="text-white font-bold text-xs">+ Tambah</Text>
-        </TouchableOpacity>
+        <View className="flex-row items-center gap-2">
+          <TouchableOpacity
+            onPress={openExport}
+            className="border border-blue-200 bg-white px-3 py-2 rounded-xl active:bg-blue-50"
+          >
+            <Text className="text-blue-600 font-bold text-xs">Ekspor</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={openAddModal}
+            className="bg-blue-600 px-3.5 py-2 rounded-xl active:bg-blue-700"
+          >
+            <Text className="text-white font-bold text-xs">+ Tambah</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Tab Switcher */}
@@ -182,6 +274,29 @@ export default function ScheduleScreen() {
         className="flex-1 px-5 pt-4"
         showsVerticalScrollIndicator={false}
       >
+        {isLoading ? (
+          <View className="mb-3 flex-row items-center gap-2">
+            <ActivityIndicator size="small" color="#2563EB" />
+            <Text className="text-[11px] text-slate-500">
+              Menyinkronkan data...
+            </Text>
+          </View>
+        ) : null}
+
+        {error ? (
+          <View className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+            <Text className="text-[11px] text-amber-800">{error}</Text>
+            <TouchableOpacity
+              onPress={() => void refresh()}
+              className="mt-1 self-start"
+            >
+              <Text className="text-[11px] font-bold text-amber-900">
+                Coba sinkron ulang
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {filteredSchedules.length === 0 ? (
           <View className="p-8 items-center justify-center">
             <Text className="text-slate-400 text-sm">
@@ -231,9 +346,16 @@ export default function ScheduleScreen() {
               ) : null}
 
               <View className="mt-2 flex-row justify-between items-center">
-                <Text className="text-[10px] text-slate-400">
-                  Dibuat jam {item.jamDibuat}
-                </Text>
+                <View>
+                  <Text className="text-[10px] text-slate-400">
+                    Dibuat jam {item.jamDibuat}
+                  </Text>
+                  {item.pendingSync ? (
+                    <Text className="text-[10px] font-bold text-amber-600">
+                      Menunggu sinkron
+                    </Text>
+                  ) : null}
+                </View>
                 <View className="flex-row items-center bg-blue-50 px-2 py-0.5 rounded-full">
                   <Ionicons name="alarm-outline" size={12} color="#2563EB" />
                   <Text className="text-[10px] text-blue-600 font-bold ml-1">
@@ -247,7 +369,12 @@ export default function ScheduleScreen() {
       </ScrollView>
 
       {/* Modal Add / Edit Schedule */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setModalVisible(false)}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={{ flex: 1 }}
@@ -392,6 +519,26 @@ export default function ScheduleScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <ExportMenu
+        visible={exportVisible}
+        title="Ekspor Jadwal"
+        onClose={() => setExportVisible(false)}
+        options={[
+          {
+            label: "PDF",
+            description: "Jadwal rapi untuk dicetak",
+            icon: "📄",
+            onPress: () => void handleExport("pdf"),
+          },
+          {
+            label: "CSV",
+            description: "Jadwal untuk Excel / Sheets",
+            icon: "📊",
+            onPress: () => void handleExport("csv"),
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }

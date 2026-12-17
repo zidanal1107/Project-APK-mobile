@@ -1,39 +1,8 @@
-import { Platform } from "react-native";
+import { getToken } from "./authService";
+import { API_BASE_URL } from "./apiConfig";
 
-// =====================================
-// API CONFIGURATION
-// =====================================
-
-// Ganti dengan IP lokal komputer yang menjalankan backend.
-// Contoh: 192.168.0.124
-const COMPUTER_IP = "192.168.0.XXX";
-
-// Pilih konfigurasi sesuai perangkat yang digunakan.
-
-// Expo Web
-const WEB_URL = "http://localhost:3000";
-
-// Android Emulator
-const ANDROID_EMULATOR_URL = "http://10.0.2.2:3000";
-
-// iOS Simulator
-const IOS_SIMULATOR_URL = "http://172.16.36.176:3000";
-
-// HP Android / iPhone fisik
-const PHYSICAL_DEVICE_URL = `http://${COMPUTER_IP}:3000`;
-
-// Pilih alamat API secara manual.
-const API_URL =
-  Platform.OS === "web"
-    ? WEB_URL
-    : Platform.OS === "ios"
-      ? IOS_SIMULATOR_URL
-      : ANDROID_EMULATOR_URL;
-
-// Jika menggunakan HP fisik, ganti API_URL menjadi:
-// const API_URL = PHYSICAL_DEVICE_URL;
-
-const CHAT_ENDPOINT = `${API_URL}/api/chat`;
+// Satu sumber URL API untuk semua service (auth, chat, jadwal, keuangan).
+const CHAT_ENDPOINT = `${API_BASE_URL}/chat`;
 
 // =====================================
 // TYPES
@@ -50,7 +19,18 @@ type ChatResponse = {
     message: string;
   };
   message?: string;
+  code?: string;
 };
+
+// Dilempar saat server menolak akses AI karena langganan tidak aktif.
+export class PaymentRequiredError extends Error {
+  readonly code = "PAYMENT_REQUIRED";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "PaymentRequiredError";
+  }
+}
 
 // =====================================
 // SEND CHAT MESSAGE
@@ -61,22 +41,53 @@ export async function sendChatMessage(
   history: ChatHistoryItem[] = [],
 ): Promise<string> {
   try {
-    const response = await fetch(CHAT_ENDPOINT, {
-      method: "POST",
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
 
-      headers: {
-        "Content-Type": "application/json",
-      },
+    const token = await getToken();
 
-      body: JSON.stringify({
-        message,
-        history,
-      }),
-    });
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(CHAT_ENDPOINT, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message,
+          history,
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     const result: ChatResponse = await response.json();
 
     if (!response.ok) {
+      if (
+        response.status === 403 &&
+        result.code === "PAYMENT_REQUIRED"
+      ) {
+        throw new PaymentRequiredError(
+          result.message ||
+            "Akses AI belum aktif. Aktifkan paket 1 bulan atau 1 tahun.",
+        );
+      }
+
+      if (response.status === 401) {
+        throw new Error(
+          "Sesi login sudah berakhir. Silakan login kembali.",
+        );
+      }
+
       throw new Error(
         result.message ||
           `HTTP Error: ${response.status}`,
@@ -93,7 +104,26 @@ export async function sendChatMessage(
   } catch (error) {
     console.error("Chat Service Error:", error);
 
+    if (error instanceof PaymentRequiredError) {
+      throw error;
+    }
+
     if (error instanceof Error) {
+      if (error.name === "AbortError") {
+        throw new Error(
+          "Server AI terlalu lama merespons (timeout 30 detik).",
+        );
+      }
+
+      if (
+        error.message === "Network request failed" ||
+        error.message === "Failed to fetch"
+      ) {
+        throw new Error(
+          `Tidak dapat terhubung ke ${CHAT_ENDPOINT}. Pastikan server berjalan dan perangkat berada di jaringan yang sama.`,
+        );
+      }
+
       throw error;
     }
 

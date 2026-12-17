@@ -37,7 +37,7 @@ type EditableProfileField =
   | "jurusan"
   | "namaUniversitas";
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }: any) {
   const { schedules } = useApp();
   const { user, logout } = useAuth();
 
@@ -323,6 +323,7 @@ export default function SettingsScreen() {
           onOpenSemester={() => setSemesterModal(true)}
           onOpenPrivacy={() => setPrivacyModal(true)}
           onOpenAbout={() => setAboutModal(true)}
+          onOpenAcademic={() => navigation?.navigate("Academic")}
         />
 
         {/* Reset Settings */}

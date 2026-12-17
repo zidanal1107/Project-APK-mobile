@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#05030f">
+    <title>ASTRA-9 · Observatorium Orbital</title>
+    <!-- Simpan sebagai astra9.html lalu buka di browser modern (butuh internet untuk CDN Three.js & font). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg0: #05030f;
+            --bg1: #0b0722;
+            --surface: #120b2e;
+            --surface2: #1a1140;
+            --line: rgba(148, 124, 255, .16);
+            --line2: rgba(148, 124, 255, .30);
+            --text: #ece9ff;
+            --muted: #9d94c7;
+            --dim: #6f679a;
+            --accent: #4ff2ff;
+            --accent2: #ff4fd8;
+            --amber: #ffb347;
+            --ok: #3dff9e;
+            --warn: #ffc247;
+            --danger: #ff5470;
+            --info: #58a6ff;
+            --scrim: rgba(3, 2, 12, .62);
+            color-scheme: dark;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            height: 100%
+        }
+
+        body {
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            background: var(--bg0);
+            color: var(--text);
+            font-family: "Space Grotesk", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::selection {
+            background: var(--accent);
+            color: #06030f
+        }
+
+        button {
+            font-family: inherit;
+            color: inherit;
+            background: none;
+            border: none;
+            cursor: pointer
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+            border-radius: 6px
+        }
+
+        /* ── scrollbar khas artefak ─────────────────────────── */
+        .panel-body,
+        .card {
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent) var(--bg1)
+        }
+
+        .panel-body::-webkit-scrollbar,
+        .card::-webkit-scrollbar {
+            width: 10px
+        }
+
+        .panel-body::-webkit-scrollbar-track,
+        .card::-webkit-scrollbar-track {
+            background: var(--bg1);
+            border-left: 1px solid var(--line)
+        }
+
+        .panel-body::-webkit-scrollbar-thumb,
+        .card::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, var(--accent), var(--accent2));
+            border-radius: 8px;
+            border: 2px solid var(--bg1);
+        }
+
+        .panel-body::-webkit-scrollbar-thumb:hover,
+        .card::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, var(--accent2), var(--accent));
+        }
+
+        /* ── grain & vignette ───────────────────────────────── */
+        .grain {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            pointer-events: none;
+            opacity: .055;
+            mix-blend-mode: overlay;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-size: 180px 180px;
+        }
+
+        #viewport::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            background: radial-gradient(ellipse at 50% 42%, transparent 50%, rgba(3, 2, 12, .62) 100%),
+                linear-gradient(180deg, rgba(79, 242, 255, .05), transparent 18%);
+        }
+
+        /* ── header ─────────────────────────────────────────── */
+        #topbar {
+            position: relative;
+            z-index: 40;
+            height: 60px;
+            flex: 0 0 60px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 0 18px;
+            border-bottom: 1px solid var(--line);
+            background: linear-gradient(90deg, rgba(18, 11, 46, .92), rgba(11, 7, 34, .88) 55%, rgba(26, 10, 44, .92));
+            backdrop-filter: blur(14px);
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: opacity .7s ease .15s, transform .7s ease .15s;
+        }
+
+        body.ready #topbar {
+            opacity: 1;
+            transform: none
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0
+        }
+
+        .brand svg {
+            flex: 0 0 auto;
+            filter: drop-shadow(0 0 8px var(--accent))
+        }
+
+        .brand-name {
+            font-family: "Unbounded";
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: .06em;
+            background: linear-gradient(90deg, var(--text), var(--accent));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            white-space: nowrap
+        }
+
+        .brand-sub {
+            font-family: "JetBrains Mono";
+            font-size: 9px;
+            letter-spacing: .28em;
+            color: var(--muted);
+            white-space: nowrap
+        }
+
+        .spacer {
+            flex: 1
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: "JetBrains Mono";
+            font-size: 10px;
+            letter-spacing: .14em;
+            color: var(--muted);
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            padding: 7px 12px;
+            background: rgba(5, 3, 15, .4);
+            white-space: nowrap
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--ok);
+            box-shadow: 0 0 10px var(--ok);
+            animation: pulse 2s infinite
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .35
+            }
+        }
+
+        #soundBtn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: "JetBrains Mono";
+            font-size: 10px;
+            letter-spacing: .12em;
+            border: 1px solid var(--line2);
+            border-radius: 999px;
+            padding: 8px 14px;
+            color: var(--text);
+            background: linear-gradient(135deg, rgba(79, 242, 255, .10), rgba(255, 79, 216, .10));
+            transition: .2s
+        }
+
+        #soundBtn:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 18px -4px var(--accent);
+            transform: translateY(-1px)
+        }
+
+        #soundBtn em {
+            font-style: normal;
+            color: var(--accent)
+        }
+
+        #soundBtn.muted em {
+            color: var(--danger)
+        }
+
+        #soundBtn .slash {
+            display: none
+        }
+
+        #soundBtn.muted .slash {
+            display: block
+        }
+
+        #soundBtn.muted .wave {
+            display: none
+        }
+
+        /* ── layout utama ───────────────────────────────────── */
+        main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 342px;
+            min-height: 0
+        }
+
+        #viewport {
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            background: var(--bg0)
+        }
+
+        #viewport canvas {
+            position: absolute;
+            inset: 0;
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+            cursor: grab;
+            z-index: 0
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 15;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: rgba(5, 3, 15, .55);
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            transform: translateX(-12px);
+            transition: opacity .7s ease .45s, transform .7s ease .45s;
+            pointer-events: none
+        }
+
+        body.ready #hud {
+            opacity: 1;
+            transform: none
+        }
+
+        .hud-row {
+            display: flex;
+            align-items: baseline;
+            gap: 10px
+        }
+
+        .hud-row b {
+            font-family: "JetBrains Mono";
+            font-weight: 400;
+            font-size: 9px;
+            letter-spacing: .22em;
+            color: var(--dim);
+            width: 74px
+        }
+
+        .hud-row span {
+            font-family: "JetBrains Mono";
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text)
+        }
+
+        .hud-row span i {
+            font-style: normal;
+            font-size: 9px;
+            color: var(--muted)
+        }
+
+        #hFps {
+            color: var(--ok)
+        }
+
+        /* hint */
+        #hint {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            z-index: 15;
+            font-family: "JetBrains Mono";
+            font-size: 10px;
+            letter-spacing: .1em;
+            color: var(--muted);
+            white-space: nowrap;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            padding: 9px 16px;
+            background: rgba(5, 3, 15, .6);
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            transition: opacity 1s ease .8s;
+            pointer-events: none
+        }
+
+        body.ready #hint {
+            opacity: 1
+        }
+
+        #hint.gone {
+            opacity: 0 !important;
+            transition: opacity .6s
+        }
+
+        #hint b {
+            color: var(--accent);
+            font-weight: 600
+        }
+
+        /* tooltip */
+        #tooltip {
+            position: absolute;
+            z-index: 25;
+            pointer-events: none;
+            display: none;
+            font-family: "JetBrains Mono";
+            font-size: 10px;
+            letter-spacing: .08em;
+            color: var(--text);
+            background: rgba(5, 3, 15, .85);
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            padding: 6px 10px;
+            box-shadow: 0 0 16px -4px var(--accent);
+            transform: translate(14px, -30px);
+            white-space: nowrap
+        }
+
+        #tooltip small {
+            color: var(--muted)
+        }
+
+        /* kartu info */
+        .card {
+            position: absolute;
+            left: 16px;
+            bottom: 16px;
+            z-index: 20;
+            width: 302px;
+            max-width: 78%;
+            max-height: calc(100% - 32px);
+            overflow-y: auto;
+            border: 1px solid var(--line2);
+            border-radius: 16px;
+            padding: 16px;
+            background: linear-gradient(160deg, rgba(26, 17, 64, .92), rgba(8, 5, 24, .94));
+            backdrop-filter: blur(16px);
+            box-shadow: 0 18px 50px -18px rgba(0, 0, 0, .9), 0 0 30px -14px var(--accent);
+            opacity: 0;
+            transform: translateY(14px);
+            pointer-events: none;
+            transition: opacity .35s, transform .35s
+        }
+
+        .card.show {
+            opacity: 1;
+            transform: none;
+            pointer-events: auto
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px
+        }
+
+        .kind {
+            font-family: "JetBrains Mono";
+            font-size: 9px;
+            letter-spacing: .22em;
+            border: 1px solid currentColor;
+            border-radius: 999px;
+            padding: 4px 9px
+        }
+
+        #cardClose {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            color: var(--muted);
+            font-size: 16px;
+            line-height: 1;
+            border: 1px solid var(--line);
+            transition: .2s
+        }
+
+        #cardClose:hover {
+            color: var(--danger);
+            border-color: var(--danger)
+        }
+
+        .card h3 {
+            font-family: "Unbounded";
+            font-weight: 700;
+            font-size: 18px;
+            margin-bottom: 6px
+        }
+
+        .card p {
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: var(--muted);
+            margin-bottom: 12px
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px
+        }
+
+        .stat {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 8px 10px;
+            background: rgba(5, 3, 15, .4)
+        }
+
+        .stat b {
+            display: block;
+            font-family: "JetBrains Mono";
+            font-weight: 400;
+            font-size: 8.5px;
+            letter-spacing: .2em;
+            color: var(--dim);
+            margin-bottom: 3px
+        }
+
+        .stat span {
+            font-family: "JetBrains Mono";
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent)
+        }
+
+        #flash {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            background: #fff;
+            opacity: 0;
+            pointer-events: none
+        }
+
+        #flash.on {
+            animation: flash .5s ease-out
+        }
+
+        @keyframes flash {
+            0% {
+                opacity: .85
+            }
+
+            100% {
+                opacity: 0
+            }
+        }
+
+        /* ── panel kontrol (selalu terlihat) ────────────────── */
+        #panel {
+            position: relative;
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            border-left: 1px solid var(--line);
+            background: linear-gradient(180deg, rgba(26, 17, 64, .94), rgba(11, 7, 34, .96));
+            backdrop-filter: blur(14px);
+            opacity: 0;
+            transform: translateX(16px);
+            transition: opacity .7s ease .3s, transform .7s ease .3s;
+            touch-action: pan-y
+        }
+
+        body.ready #panel {
+            opacity: 1;
+            transform: none
+        }
+
+        .panel-head {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 18px 12px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        .panel-head h2 {
+            font-family: "Unbounded";
+            font-weight: 700;
+            font-size: 11px;
+            letter-spacing: .24em;
+            color: var(--text)
+        }
+
+        .panel-head .dot {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent)
+        }
+
+        .panel-body {
+            flex: 1;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 6px 18px 14px
+        }
+
+        .sec {
+            padding: 13px 0 4px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        .sec:last-child {
+            border-bottom: none
+        }
+
+        .sec-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: "JetBrains Mono";
+            font-size: 9px;
+            letter-spacing: .26em;
+            color: var(--dim);
+            margin-bottom: 12px
+        }
+
+        .sec-title::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 2px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            box-shadow: 0 0 8px var(--accent)
+        }
+
+        .ctl {
+            margin-bottom: 14px
+        }
+
+        .ctl-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 7px
+        }
+
+        .ctl-row label {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text)
+        }
+
+        .ctl-row output {
+            font-family: "JetBrains Mono";
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--accent)
+        }
+
+        input[type=range] {
+            --p: 50%;
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 4px;
+            cursor: pointer;
+            background: linear-gradient(90deg, var(--accent) var(--p), rgba(236, 233, 255, .10) var(--p));
+            transition: box-shadow .2s
+        }
+
+        input[type=range]:hover {
+            box-shadow: 0 0 12px -2px var(--accent)
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--text);
+            border: 3px solid var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+            transition: transform .15s
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2)
+        }
+
+        input[type=range]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--text);
+            border: 3px solid var(--accent);
+            box-shadow: 0 0 10px var(--accent)
+        }
+
+        input[type=range]::-moz-range-track {
+            background: transparent
+        }
+
+        select {
+            width: 100%;
+            appearance: none;
+            -webkit-appearance: none;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text);
+            background: rgba(5, 3, 15, .5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%239d94c7' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
+            border: 1px solid var(--line2);
+            border-radius: 10px;
+            padding: 9px 30px 9px 12px;
+            cursor: pointer;
+            transition: .2s
+        }
+
+        select:hover {
+            border-color: var(--accent)
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .stepper button {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid var(--line2);
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--accent);
+            background: rgba(5, 3, 15, .5);
+            transition: .15s;
+            line-height: 1
+        }
+
+        .stepper button:hover:not(:disabled) {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px -3px var(--accent);
+            transform: translateY(-1px)
+        }
+
+        .stepper button:disabled {
+            opacity: .3;
+            cursor: not-allowed
+        }
+
+        .stepper output {
+            flex: 1;
+            text-align: center;
+            font-family: "JetBrains Mono";
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 7px 0;
+            background: rgba(5, 3, 15, .35)
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            cursor: pointer
+        }
+
+        .toggle-row span {
+            font-size: 12.5px;
+            font-weight: 500
+        }
+
+        .toggle-row input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0
+        }
+
+        .tk {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            flex: 0 0 auto;
+            border-radius: 999px;
+            border: 1px solid var(--line2);
+            background: rgba(5, 3, 15, .6);
+            transition: .25s
+        }
+
+        .tk::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--muted);
+            transition: .25s
+        }
+
+        .toggle-row input:checked+.tk {
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            border-color: transparent;
+            box-shadow: 0 0 14px -3px var(--accent)
+        }
+
+        .toggle-row input:checked+.tk::after {
+            left: 20px;
+            background: #06030f
+        }
+
+        .toggle-row input:focus-visible+.tk {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px
+        }
+
+        .panel-foot {
+            flex: 0 0 auto;
+            padding: 12px 18px 14px;
+            border-top: 1px solid var(--line);
+            background: rgba(5, 3, 15, .45)
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.35fr;
+            gap: 8px
+        }
+
+        .btn {
+            border-radius: 11px;
+            padding: 11px 8px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .03em;
+            border: 1px solid var(--line2);
+            color: var(--text);
+            background: rgba(26, 17, 64, .6);
+            transition: .18s;
+            white-space: nowrap
+        }
+
+        .btn:hover {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px -8px var(--accent)
+        }
+
+        .btn:active {
+            transform: scale(.96)
+        }
+
+        .btn.primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #06030f;
+            border: none;
+            box-shadow: 0 6px 22px -8px var(--accent)
+        }
+
+        .btn.primary:hover {
+            box-shadow: 0 8px 28px -6px var(--accent2)
+        }
+
+        .keys {
+            margin-top: 9px;
+            font-family: "JetBrains Mono";
+            font-size: 8.5px;
+            letter-spacing: .08em;
+            color: var(--dim);
+            text-align: center
+        }
+
+        .keys b {
+            color: var(--muted);
+            font-weight: 600
+        }
+
+        /* ── boot ───────────────────────────────────────────── */
+        #boot {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 22px;
+            background: radial-gradient(ellipse 70% 55% at 30% 20%, rgba(122, 43, 216, .22), transparent),
+                radial-gradient(ellipse 60% 50% at 75% 80%, rgba(255, 79, 216, .14), transparent), var(--bg0);
+            transition: opacity .7s ease
+        }
+
+        #boot.hide {
+            opacity: 0;
+            pointer-events: none
+        }
+
+        .boot-orbit {
+            position: relative;
+            width: 86px;
+            height: 86px
+        }
+
+        .boot-orbit i {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 1px solid transparent
+        }
+
+        .boot-orbit i:nth-child(1) {
+            border-top-color: var(--accent);
+            border-right-color: var(--accent);
+            animation: spin 1.6s linear infinite;
+            filter: drop-shadow(0 0 6px var(--accent))
+        }
+
+        .boot-orbit i:nth-child(2) {
+            inset: 14px;
+            border-bottom-color: var(--accent2);
+            border-left-color: var(--accent2);
+            animation: spin 2.4s linear infinite reverse;
+            filter: drop-shadow(0 0 6px var(--accent2))
+        }
+
+        .boot-orbit i:nth-child(3) {
+            inset: 34px;
+            border: none;
+            background: radial-gradient(circle, var(--amber), transparent 70%);
+            animation: pulse 1.8s infinite
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        #boot h1 {
+            font-family: "Unbounded";
+            font-weight: 900;
+            font-size: 26px;
+            letter-spacing: .08em;
+            background: linear-gradient(90deg, var(--accent), var(--text), var(--accent2));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent
+        }
+
+        .boot-bar {
+            width: 264px;
+            height: 4px;
+            border-radius: 4px;
+            background: rgba(236, 233, 255, .08);
+            overflow: hidden
+        }
+
+        #bootBar {
+            height: 100%;
+            width: 0%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            box-shadow: 0 0 12px var(--accent);
+            transition: width .3s ease
+        }
+
+        #bootStatus {
+            font-family: "JetBrains Mono";
+            font-size: 10px;
+            letter-spacing: .18em;
+            color: var(--muted);
+            min-height: 14px;
+            text-align: center;
+            padding: 0 20px
+        }
+
+        #boot.error #bootStatus {
+            color: var(--danger)
+        }
+
+        #bootError {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px
+        }
+
+        #boot.error #bootError {
+            display: flex
+        }
+
+        #boot .meta {
+            font-family: "JetBrains Mono";
+            font-size: 9px;
+            letter-spacing: .24em;
+            color: var(--dim)
+        }
+
+        /* ── responsif ──────────────────────────────────────── */
+        @media (max-width:900px) {
+            main {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 44dvh
+            }
+
+            #panel {
+                border-left: none;
+                border-top: 1px solid var(--line2)
+            }
+
+            .brand-sub {
+                display: none
+            }
+
+            #hud {
+                padding: 9px 11px;
+                gap: 5px
+            }
+
+            .hud-row b {
+                width: 64px;
+                font-size: 8px
+            }
+
+            .hud-row span {
+                font-size: 11px
+            }
+
+            .card {
+                left: 12px;
+                bottom: 12px;
+                width: 280px
+            }
+
+            #hint {
+                font-size: 9px;
+                padding: 8px 12px;
+                bottom: 12px;
+                max-width: 92%;
+                white-space: normal;
+                text-align: center
+            }
+
+            .panel-body {
+                padding: 4px 16px 10px
+            }
+
+            .sec {
+                padding: 10px 0 2px
+            }
+        }
+
+        @media (max-width:480px) {
+            #topbar {
+                padding: 0 12px;
+                gap: 8px
+            }
+
+            .brand-name {
+                font-size: 13px
+            }
+
+            .chip.live span {
+                display: none
+            }
+
+            #soundBtn {
+                padding: 8px 10px
+            }
+
+            #soundBtn .lbl {
+                display: none
+            }
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            * {
+                animation-duration: .01ms !important;
+                transition-duration: .15s !important
+            }
+        }
+    </style>
+    <script>
+        /* watchdog: jika modul/CDN gagal dimuat */
+        window.__astraBooted = false;
+        setTimeout(function () {
+            if (!window.__astraBooted) {
+                var b = document.getElementById('boot');
+                if (b) {
+                    b.classList.add('error');
+                    document.getElementById('bootStatus').textContent = 'GAGAL MEMUAT PUSTAKA 3D — PERIKSA KONEKSI INTERNET';
+                }
+            }
+        }, 12000);
+    </script>
+</head>
+
+<body>
+
+    <div id="boot" role="status">
+        <div class="boot-orbit"><i></i><i></i><i></i></div>
+        <h1>ASTRA-9</h1>
+        <div class="boot-bar">
+            <div id="bootBar"></div>
+        </div>
+        <div id="bootStatus">MENGINISIALISASI TELESKOP…</div>
+        <div id="bootError"><button class="btn primary" onclick="location.reload()" style="padding:11px 26px">Muat
+                Ulang</button></div>
+        <div class="meta">WEBGL · THREE.JS r160 · SINTESIS PROSEDURAL</div>
+    </div>
+
+    <header id="topbar">
+        <div class="brand">
+            <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+                <circle cx="15" cy="15" r="5.2" stroke="var(--accent)" stroke-width="1.6" />
+                <ellipse cx="15" cy="15" rx="13" ry="5" stroke="var(--accent2)" stroke-width="1.2"
+                    transform="rotate(-18 15 15)" />
+                <circle cx="26.5" cy="10.5" r="1.8" fill="var(--amber)" />
+            </svg>
+            <div>
+                <div class="brand-name">ASTRA-9</div>
+                <div class="brand-sub">OBSERVATORIUM ORBITAL</div>
+            </div>
+        </div>
+        <div class="spacer"></div>
+        <span class="chip live"><span class="dot"></span><span>SIMULASI&nbsp;AKTIF</span></span>
+        <button id="soundBtn" aria-pressed="true" title="Bisukan / aktifkan semua suara (M)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none" />
+                <path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path class="wave" d="M18.5 5.5a9 9 0 0 1 0 13" />
+                <line class="slash" x1="16" y1="9" x2="22" y2="15" />
+                <line class="slash" x1="22" y1="9" x2="16" y2="15" />
+            </svg>
+            <span class="lbl">SUARA</span><em id="soundState">AKTIF</em>
+        </button>
+    </header>
+
+    <main>
+        <div id="viewport">
+            <div id="hud" aria-hidden="true">
+                <div class="hud-row"><b>FPS</b><span id="hFps">—</span></div>
+                <div class="hud-row"><b>PARTIKEL</b><span id="hPar">—</span></div>
+                <div class="hud-row"><b>JARAK</b><span id="hDist">—</span></div>
+                <div class="hud-row"><b>WAKTU</b><span id="hDay">HARI 0</span></div>
+            </div>
+            <div id="tooltip"></div>
+            <div class="card" id="card" aria-live="polite">
+                <div class="card-head"><span class="kind" id="cardKind">—</span><button id="cardClose"
+                        title="Tutup (Esc)">✕</button></div>
+                <h3 id="cardName">—</h3>
+                <p id="cardDesc">—</p>
+                <div class="stats">
+                    <div class="stat"><b>RADIUS</b><span id="stRadius">—</span></div>
+                    <div class="stat"><b>ORBIT</b><span id="stOrbit">—</span></div>
+                    <div class="stat"><b>SUHU</b><span id="stTemp">—</span></div>
+                    <div class="stat"><b>PERIODE</b><span id="stPeriod">—</span></div>
+                </div>
+                <button class="btn" id="releaseBtn" style="width:100%">⟲ &nbsp;Lepas Fokus</button>
+            </div>
+            <div id="hint"><b>Seret</b> untuk mengorbit · <b>Gulir</b> untuk zum · <b>Klik</b> benda langit untuk fokus
+            </div>
+            <div id="flash"></div>
+        </div>
+
+        <aside id="panel" aria-label="Kontrol misi">
+            <div class="panel-head"><span class="dot"></span>
+                <h2>KONTROL MISI</h2>
+            </div>
+            <div class="panel-body">
+
+                <div class="sec">
+                    <div class="sec-title">SISTEM PLANET</div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sScale">Skala Planet</label><output id="oScale"></output></div>
+                        <input type="range" id="sScale" min="0.6" max="1.3" step="0.01">
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sSpeed">Kecepatan Orbit</label><output id="oSpeed"></output>
+                        </div>
+                        <input type="range" id="sSpeed" min="0" max="3" step="0.05">
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label>Jumlah Bulan</label></div>
+                        <div class="stepper"><button id="moonMinus" aria-label="Kurangi bulan">−</button><output
+                                id="moonVal">4</output><button id="moonPlus" aria-label="Tambah bulan">+</button></div>
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sRing">Kepadatan Cincin</label><output id="oRing"></output>
+                        </div>
+                        <input type="range" id="sRing" min="2000" max="26000" step="500">
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sTilt">Kemiringan Cincin</label><output id="oTilt"></output>
+                        </div>
+                        <input type="range" id="sTilt" min="0" max="35" step="1">
+                    </div>
+                </div>
+
+                <div class="sec">
+                    <div class="sec-title">ATMOSFER &amp; CAHAYA</div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sBloom">Intensitas Bloom</label><output id="oBloom"></output>
+                        </div>
+                        <input type="range" id="sBloom" min="0" max="2" step="0.05">
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sKey">Cahaya Kunci</label><output id="oKey"></output></div>
+                        <input type="range" id="sKey" min="0" max="4" step="0.1">
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sNebula">Kabut Nebula</label><output id="oNebula"></output>
+                        </div>
+                        <input type="range" id="sNebula" min="0" max="1" step="0.05">
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="sStars">Kepadatan Bintang</label><output id="oStars"></output>
+                        </div>
+                        <input type="range" id="sStars" min="1000" max="9000" step="250">
+                    </div>
+                </div>
+
+                <div class="sec">
+                    <div class="sec-title">KAMERA &amp; TAMPILAN</div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="selTheme">Tema Spektral</label></div>
+                        <select id="selTheme">
+                            <option value="0">Senja Khatulistiwa</option>
+                            <option value="1">Zamrud Abisal</option>
+                            <option value="2">Badai Ion</option>
+                            <option value="3">Magma Fajar</option>
+                        </select>
+                    </div>
+                    <div class="ctl">
+                        <div class="ctl-row"><label for="selQuality">Kualitas Render</label></div>
+                        <select id="selQuality">
+                            <option value="rendah">Rendah · hemat daya</option>
+                            <option value="sedang">Sedang · seimbang</option>
+                            <option value="tinggi">Tinggi · maksimal</option>
+                        </select>
+                    </div>
+                    <label class="toggle-row"><span>Auto-Orbit Kamera</span><input type="checkbox" id="tAuto"><span
+                            class="tk"></span></label>
+                    <label class="toggle-row"><span>Mode Wireframe</span><input type="checkbox" id="tWire"><span
+                            class="tk"></span></label>
+                    <label class="toggle-row" style="margin-bottom:6px"><span>Panduan Orbit &amp; Grid</span><input
+                            type="checkbox" id="tGuides"><span class="tk"></span></label>
+                </div>
+
+            </div>
+            <div class="panel-foot">
+                <div class="actions">
+                    <button class="btn" id="btnReset" title="Kembalikan semua parameter awal">Reset</button>
+                    <button class="btn" id="btnRandom" title="Acak konfigurasi (R)">Acak</button>
+                    <button class="btn primary" id="btnExport" title="Simpan tampilan saat ini sebagai PNG (E)">⤓ Ekspor
+                        PNG</button>
+                </div>
+                <div class="keys"><b>R</b> acak · <b>E</b> ekspor · <b>M</b> suara · <b>SPASI</b> auto-orbit ·
+                    <b>ESC</b> lepas fokus</div>
+            </div>
+        </aside>
+    </main>
+
+    <div class="grain" aria-hidden="true"></div>
+    <noscript>
+        <div
+            style="position:fixed;inset:0;z-index:200;background:#05030f;color:#ece9ff;display:flex;align-items:center;justify-content:center;font-family:sans-serif">
+            Aktifkan JavaScript untuk menjalankan observatorium.</div>
+    </noscript>
+
+    <script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+        /* ═══════════════ util & DOM ═══════════════ */
+        const $ = id => document.getElementById(id);
+        const vp = $('viewport'), bootEl = $('boot'), bootBar = $('bootBar'), bootStatus = $('bootStatus');
+        const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const easeO = t => 1 - Math.pow(1 - t, 3);
+        const rand = (a, b) => a + Math.random() * (b - a);
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const isMobile = matchMedia('(max-width: 900px)').matches;
+        const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        function fatal(msg) { bootEl.classList.remove('hide'); bootEl.classList.add('error'); bootStatus.textContent = msg; }
+
+        /* ═══════════════ tema spektral ═══════════════ */
+        const THEMES = [
+            { name: 'Senja Khatulistiwa', slug: 'senja', A: 0x3b1d6e, B: 0xff9a3d, C: 0xff4fd8, rim: 0x59f2ff, ringA: 0xffb347, ringB: 0xff4fd8, neb: [0x7a2bd8, 0xff4fd8], sun: 0xffd9a0, key: 0xffdcb0, rimL: 0x4f7dff, ui: '#4ff2ff', ui2: '#ff4fd8' },
+            { name: 'Zamrud Abisal', slug: 'zamrud', A: 0x063f33, B: 0x2bd89e, C: 0xb8ff5e, rim: 0x5effc4, ringA: 0x5effc4, ringB: 0xb8ff5e, neb: [0x0f8a6a, 0x2bd89e], sun: 0xd8ffe9, key: 0xc9ffe4, rimL: 0x2b6fff, ui: '#3dff9e', ui2: '#b8ff5e' },
+            { name: 'Badai Ion', slug: 'ion', A: 0x0a1e5e, B: 0x3d8bff, C: 0x9fd8ff, rim: 0x6fb8ff, ringA: 0x58a6ff, ringB: 0x9fd8ff, neb: [0x2b3fd8, 0x58a6ff], sun: 0xcfe4ff, key: 0xbcd8ff, rimL: 0xff4fd8, ui: '#58a6ff', ui2: '#9fd8ff' },
+            { name: 'Magma Fajar', slug: 'magma', A: 0x4a0f1d, B: 0xff5a3d, C: 0xffc247, rim: 0xff8a5e, ringA: 0xffc247, ringB: 0xff5470, neb: [0xd82b4f, 0xff7a3d], sun: 0xffd0b0, key: 0xffc9a8, rimL: 0xffd24f, ui: '#ffc247', ui2: '#ff5470' }
+        ];
+
+        /* ═══════════════ data benda langit ═══════════════ */
+        const PLANET = {
+            name: 'ASTRA-9 b', kind: 'Raksasa Gas', freq: 261.63,
+            desc: 'Raksasa gas dengan pita ammonia bermuatan statis dan badai abadi di ekuator. Cincinnya tersusun dari miliaran pecahan es yang memantulkan cahaya bintang induk.',
+            stats: { r: '58.200 km', o: '—', t: '−145 °C', p: '9,4 jam rotasi' }
+        };
+        const MOONDATA = [
+            { name: 'Kirana', kind: 'Batu', type: 'rock', r: .62, orbit: 17, incl: 4, speed: .28, color: 0xb08a6a, freq: 523.25, desc: 'Bulan batu terdekat. Permukaannya retak oleh pasang-surut gravitasi sang raksasa, memancarkan pijar oranye samar di sisi malam.', stats: { r: '1.730 km', o: '412.000 km', t: '−60 °C', p: '1,8 hari' } },
+            { name: 'Nirmala', kind: 'Es', type: 'ice', r: .80, orbit: 21.5, incl: -7, speed: .22, color: 0xcfe8ff, freq: 587.33, desc: 'Bola es cerah dengan samudra tersembunyi di bawah kerak beku. Geyser kutubnya menyemprotkan kristal es ke ruang hampa.', stats: { r: '2.510 km', o: '528.000 km', t: '−180 °C', p: '2,6 hari' } },
+            { name: 'Sadewa', kind: 'Batu', type: 'rock', r: .55, orbit: 26, incl: 10, speed: .18, color: 0x8f7f9e, freq: 659.25, desc: 'Satelit kecil berpori, kemungkinan asteroid yang tertangkap. Kawannya bagi para pengamat yang sabar.', stats: { r: '1.120 km', o: '640.000 km', t: '−120 °C', p: '3,4 hari' } },
+            { name: 'Arjuna', kind: 'Logam', type: 'metal', r: .95, orbit: 31, incl: -3, speed: .15, color: 0xc9b8e8, freq: 783.99, desc: 'Inti logam yang terkupas dari planet purba. Medan magnetnya membelokkan angin bintang menjadi aurora ungu.', stats: { r: '3.040 km', o: '762.000 km', t: '−95 °C', p: '4,5 hari' } },
+            { name: 'Bima', kind: 'Batu', type: 'rock', r: 1.15, orbit: 37, incl: 8, speed: .12, color: 0xa06a5a, freq: 880.00, desc: 'Bulan terbesar ASTRA-9. Atmosfer tipis nitrogen dan danau metana di dataran tingginya menjadikannya target misi berikutnya.', stats: { r: '4.220 km', o: '915.000 km', t: '−160 °C', p: '6,1 hari' } },
+            { name: 'Srikandi', kind: 'Es', type: 'ice', r: .70, orbit: 44, incl: -12, speed: .10, color: 0xbfefff, freq: 1046.50, desc: 'Pengembara terluar dengan orbit miring — diduga bulan yang direbut dari sabuk asteroid. Esnya berpendar kehijauan.', stats: { r: '2.060 km', o: '1.090.000 km', t: '−210 °C', p: '8,3 hari' } }
+        ];
+        const KINDCOL = { 'Raksasa Gas': 'var(--accent2)', 'Batu': 'var(--amber)', 'Es': 'var(--info)', 'Logam': 'var(--muted)' };
+
+        /* ═══════════════ state ═══════════════ */
+        const DEFAULTS = {
+            planetScale: 1, orbitSpeed: 1, ringDensity: 16000, ringTilt: 16, bloom: .9, keyLight: 2.2, nebula: .6, stars: 6500, moons: 4,
+            autoOrbit: !reduced, wireframe: false, guides: true, theme: 0, quality: isMobile ? 'sedang' : 'tinggi'
+        };
+        const state = { ...DEFAULTS };
+        const NUMKEYS = ['planetScale', 'orbitSpeed', 'ringDensity', 'ringTilt', 'bloom', 'keyLight', 'nebula', 'stars', 'moons'];
+        const MAX_RING = 26000, MAX_STARS = 9000, DUST_N = 900, BELT_N = 700;
+
+        /* ═══════════════ audio (default AKTIF, satu tombol bisu di atas) ═══════════════ */
+        let AC = null, master = null, soundOn = true, audioReady = false, delaySend = null;
+        function initAudio() {
+            if (audioReady) return;
+            try {
+                AC = new (window.AudioContext || window.webkitAudioContext)();
+                master = AC.createGain(); master.gain.value = 0; master.connect(AC.destination);
+                master.gain.linearRampToValueAtTime(soundOn ? .55 : 0, AC.currentTime + 1.2);
+                const pad = AC.createGain(); pad.gain.value = .14; pad.connect(master);
+                const filt = AC.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 320; filt.Q.value = .8; filt.connect(pad);
+                [[55, 'sine', 1], [82.41, 'sine', .7], [110, 'triangle', .28]].forEach(([f, t, g]) => {
+                    const o = AC.createOscillator(), og = AC.createGain(); o.type = t; o.frequency.value = f; o.detune.value = rand(-6, 6);
+                    og.gain.value = g; o.connect(og); og.connect(filt); o.start();
+                });
+                const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = .06; lg.gain.value = 140;
+                lfo.connect(lg); lg.connect(filt.frequency); lfo.start();
+                const nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), nd = nb.getChannelData(0); let last = 0;
+                for (let i = 0; i < nd.length; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; nd[i] = last * 3.2; }
+                const ns = AC.createBufferSource(); ns.buffer = nb; ns.loop = true;
+                const nf = AC.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 240;
+                const ng = AC.createGain(); ng.gain.value = .05; ns.connect(nf); nf.connect(ng); ng.connect(master); ns.start();
+                delaySend = AC.createGain(); delaySend.gain.value = .3;
+                const dl = AC.createDelay(1); dl.delayTime.value = .28, dl.connect(delaySend);
+                const fb = AC.createGain(); fb.gain.value = .34; delaySend.connect(fb); fb.connect(dl);
+                const dout = AC.createGain(); dout.gain.value = .5; dl.connect(dout); dout.connect(master);
+                audioReady = true;
+            } catch (e) {/* audio opsional — pengalaman visual tetap utuh */ }
+        }
+        function tone(freq, dur = 1.1, vol = .16, type = 'sine', echo = true) {
+            if (!audioReady || !soundOn) return;
+            const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+            o.type = type; o.frequency.value = freq;
+            g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+            o.connect(g); g.connect(master); if (echo) g.connect(delaySend); o.start(t); o.stop(t + dur + .1);
+        }
+        const tick = () => tone(1240, .06, .035, 'square', false);
+        const ping = f => { tone(f, 1.4, .16); tone(f * 2, .9, .05); };
+        function sweep() {
+            if (!audioReady || !soundOn) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(920, t + .45);
+            f.type = 'lowpass'; f.frequency.value = 1400; g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.0001, t + .55);
+            o.connect(f); f.connect(g); g.connect(master); g.connect(delaySend); o.start(t); o.stop(t + .6);
+        }
+        function shutter() {
+            if (!audioReady || !soundOn) return; const t = AC.currentTime, b = AC.createBuffer(1, AC.sampleRate * .09, AC.sampleRate), d = b.getChannelData(0);
+            for (let i = 0; i < d.length; i++)d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+            const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = .22;
+            s.connect(f); f.connect(g); g.connect(master); s.start(t);
+        }
+        function setSound(on) {
+            soundOn = on; const b = $('soundBtn'); b.classList.toggle('muted', !on); b.setAttribute('aria-pressed', on);
+            $('soundState').textContent = on ? 'AKTIF' : 'BISU';
+            if (audioReady) master.gain.linearRampToValueAtTime(on ? .55 : 0, AC.currentTime + .25);
+        }
+        $('soundBtn').addEventListener('click', () => { initAudio(); setSound(!soundOn); if (soundOn) tick(); });
+        addEventListener('pointerdown', () => { initAudio(); if (AC && AC.state === 'suspended') AC.resume(); }, { passive: true });
+        addEventListener('keydown', () => { initAudio(); if (AC && AC.state === 'suspended') AC.resume(); });
+        document.addEventListener('visibilitychange', () => { if (audioReady) master.gain.linearRampToValueAtTime(document.hidden ? 0 : (soundOn ? .55 : 0), AC.currentTime + .3); });
+
+        /* ═══════════════ tekstur prosedural ═══════════════ */
+        function glowTex(size = 256, inner = 'rgba(255,255,255,1)') {
+            const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+            const g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            g.addColorStop(0, inner); g.addColorStop(.25, 'rgba(255,255,255,.55)'); g.addColorStop(.6, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+            x.fillStyle = g; x.fillRect(0, 0, size, size);
+            const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+        }
+        function streakTex() {
+            const s = 512, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d');
+            x.translate(s / 2, s / 2);
+            for (let i = 0; i < 56; i++) {
+                const a = (i / 56) * Math.PI * 2 + rand(-.05, .05), len = rand(90, 250), w = rand(.8, 2.6);
+                x.save(); x.rotate(a);
+                const g = x.createLinearGradient(20, 0, len, 0);
+                g.addColorStop(0, 'rgba(255,255,255,.30)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+                x.fillStyle = g; x.fillRect(20, -w / 2, len - 20, w); x.restore();
+            }
+            [[0, 240], [Math.PI / 2, 150]].forEach(([a, len]) => {
+                x.save(); x.rotate(a);
+                const g = x.createLinearGradient(-len, 0, len, 0);
+                g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+                x.fillStyle = g; x.fillRect(-len, -1.4, len * 2, 2.8); x.restore();
+            });
+            const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+        }
+        function nebulaTex() {
+            const s = 256, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d');
+            for (let i = 0; i < 16; i++) {
+                const px = rand(40, 216), py = rand(40, 216), r = rand(36, 110);
+                const g = x.createRadialGradient(px, py, 0, px, py, r);
+                g.addColorStop(0, `rgba(255,255,255,${rand(.05, .16)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+                x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+            }
+            const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+        }
+
+        /* ═══════════════ GLSL ═══════════════ */
+        const NOISE = `
+float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p*=2.03;a*=.5;}return v;}`;
+
+        const PLANET_VERT = `
+varying vec3 vObj;varying vec3 vN;varying vec3 vWorld;
+void main(){vObj=position;vN=normalize(mat3(modelMatrix)*normal);
+ vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+        const PLANET_FRAG = `
+uniform float uTime,uLight,uHover;uniform vec3 uColA,uColB,uColC,uRim,uLightDir;
+varying vec3 vObj;varying vec3 vN;varying vec3 vWorld;
+${NOISE}
+void main(){
+ vec3 p=normalize(vObj);float t=uTime*.03;
+ float sw=t*(.6+.4*p.y);mat2 R=mat2(cos(sw),-sin(sw),sin(sw),cos(sw));
+ vec3 q=p;q.xz=R*q.xz;
+ float n=fbm(q*3.2+vec3(0.,t*.7,0.));
+ float band=sin(p.y*11.+n*3.4+fbm(q*1.5)*2.);
+ vec3 alb=mix(uColA,uColB,smoothstep(-.75,.75,band));
+ float storm=smoothstep(.62,.9,fbm(q*2.1+vec3(5.2,t*.5,1.3)));
+ alb=mix(alb,uColC,storm*.7);
+ alb*=.82+.18*fbm(q*6.);
+ alb*=1.-.35*smoothstep(.72,.98,abs(p.y));
+ vec3 N=normalize(vN),V=normalize(cameraPosition-vWorld);
+ float diff=clamp(dot(N,uLightDir),0.,1.);
+ float wrap=pow(diff*.5+.5,2.2);
+ vec3 col=alb*(.05+wrap*uLight)+uColC*.03;
+ float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
+ col+=uRim*fres*(.55+.65*uHover)*(.35+.65*wrap);
+ gl_FragColor=vec4(col,1.);}`;
+
+        const ATMO_VERT = `varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+        const ATMO_FRAG = `uniform vec3 uColor;varying vec3 vN;
+void main(){float i=pow(max(.72-dot(vN,vec3(0.,0.,1.)),0.),3.5);gl_FragColor=vec4(uColor,1.)*i*1.25;}`;
+
+        const RING_VERT = `
+attribute float aRadius,aAngle,aSpeed,aSize,aMix,aY,aPhase;
+uniform float uPhase,uPointScale,uOpacity;uniform vec3 uColA,uColB;
+varying vec3 vColor;varying float vAlpha;
+void main(){
+ float ang=aAngle+uPhase*aSpeed;
+ vec3 p=vec3(cos(ang)*aRadius,aY,sin(ang)*aRadius);
+ vec4 mv=modelViewMatrix*vec4(p,1.);
+ gl_Position=projectionMatrix*mv;
+ gl_PointSize=clamp(aSize*uPointScale/-mv.z,1.,6.);
+ vColor=mix(uColA,uColB,aMix);
+ float edge=smoothstep(8.2,9.,aRadius)*(1.-smoothstep(12.6,13.5,aRadius));
+ vAlpha=uOpacity*(.75+.25*sin(uPhase*4.+aPhase))*(.35+.65*edge);}`;
+        const RING_FRAG = `varying vec3 vColor;varying float vAlpha;
+void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.08,d)*vAlpha;if(a<.004)discard;gl_FragColor=vec4(vColor,a);}`;
+
+        const STAR_VERT = `
+attribute float aSize,aPhase;attribute vec3 aColor;
+uniform float uTime,uPointScale;varying vec3 vColor;varying float vA;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
+ gl_PointSize=clamp(aSize*uPointScale/-mv.z,1.,4.5);
+ vColor=aColor;vA=.5+.5*sin(uTime*(.4+aPhase*.8)+aPhase*7.);}`;
+        const STAR_FRAG = `varying vec3 vColor;varying float vA;
+void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.05,d)*(.35+.65*vA);if(a<.004)discard;gl_FragColor=vec4(vColor,a);}`;
+
+        const DUST_VERT = `
+attribute float aSize,aPhase;uniform float uTime,uPointScale;varying float vA;
+void main(){vec3 p=position;p.x+=sin(uTime*.12+aPhase)*1.6;p.y+=cos(uTime*.09+aPhase*1.7)*1.2;
+ vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+ gl_PointSize=clamp(aSize*uPointScale/-mv.z,1.,3.);vA=.4+.6*sin(uTime*.5+aPhase*3.);}`;
+        const DUST_FRAG = `uniform vec3 uColor;varying float vA;
+void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.1,d)*vA*.3;if(a<.004)discard;gl_FragColor=vec4(uColor,a);}`;
+
+        /* ═══════════════ variabel scene ═══════════════ */
+        let renderer, scene, camera, controls, composer, bloomPass;
+        let planetGroup, planetMesh, planetMat, atmoMat, ringGroup, ringPts, ringGeo, ringMat;
+        let starPts, starGeo, starMat, dustPts, dustMat, belt, beltGroup, grid;
+        let sunMesh, sunGlow, sunStreak, keyLight, rimLight;
+        const moons = [], nebulae = [], colorPairs = [];
+        let indicator, pickables = [];
+        let hovered = null, focused = null, focusTween = null, introTween = null, paramTween = null;
+        let elapsed = 0, simPhase = 0, simDays = 0, exportPending = false, mouseDirty = false;
+        let frames = 0, fpsT = performance.now(), hudT = 0;
+        const mouse = new THREE.Vector2(-2, -2), ray = new THREE.Raycaster();
+        const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), prevTarget = new THREE.Vector3();
+        let pointerCX = 0, pointerCY = 0, downX = 0, downY = 0, downT = 0;
+        const clock = new THREE.Clock();
+
+        function pair(cur, hex) { const t = new THREE.Color(hex); colorPairs.push({ c: cur, t }); return t; }
+        function setPair(cur, hex) { const p = colorPairs.find(p => p.c === cur); if (p) p.t.set(hex); }
+
+        /* ═══════════════ build ═══════════════ */
+        async function step(pct, msg) { bootBar.style.width = pct + '%'; bootStatus.textContent = msg; await nextFrame(); }
+
+        async function init() {
+            await step(6, 'MENYIAPKAN RENDERER WEBGL…');
+            renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+            renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            vp.prepend(renderer.domElement);
+            renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+            scene = new THREE.Scene(); scene.background = new THREE.Color(0x05030f);
+            camera = new THREE.PerspectiveCamera(50, 1, .1, 2000);
+            camera.position.set(0, 42, 120);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true; controls.dampingFactor = .06;
+            controls.enablePan = false; controls.minDistance = 5; controls.maxDistance = 140;
+            controls.autoRotateSpeed = .45; controls.zoomSpeed = .85; controls.rotateSpeed = .6;
+            controls.enabled = false;
+
+            const T = THEMES[0];
+            keyLight = new THREE.DirectionalLight(T.key, state.keyLight);
+            const sunDir = new THREE.Vector3(-140, 38, -120).normalize();
+            keyLight.position.copy(sunDir).multiplyScalar(100); scene.add(keyLight);
+            rimLight = new THREE.DirectionalLight(T.rimL, 1.1); rimLight.position.set(60, 18, 55); scene.add(rimLight);
+            scene.add(new THREE.HemisphereLight(0x3a2f6e, 0x0a0618, .5));
+            pair(keyLight.color, T.key); pair(rimLight.color, T.rimL);
+
+            await step(20, 'MENGHASILKAN RAKSASA GAS…');
+            planetGroup = new THREE.Group(); scene.add(planetGroup);
+            planetMat = new THREE.ShaderMaterial({
+                vertexShader: PLANET_VERT, fragmentShader: PLANET_FRAG,
+                uniforms: {
+                    uTime: { value: 0 }, uLight: { value: 1.7 }, uHover: { value: 0 },
+                    uColA: { value: new THREE.Color(T.A) }, uColB: { value: new THREE.Color(T.B) }, uColC: { value: new THREE.Color(T.C) },
+                    uRim: { value: new THREE.Color(T.rim) }, uLightDir: { value: sunDir.clone() }
+                }
+            });
+            planetMesh = new THREE.Mesh(new THREE.SphereGeometry(6, 96, 96), planetMat);
+            planetGroup.add(planetMesh);
+            ['uColA', 'uColB', 'uColC', 'uRim'].forEach((k, i) => pair(planetMat.uniforms[k].value, [T.A, T.B, T.C, T.rim][i]));
+            atmoMat = new THREE.ShaderMaterial({
+                vertexShader: ATMO_VERT, fragmentShader: ATMO_FRAG,
+                uniforms: { uColor: { value: new THREE.Color(T.rim) } }, side: THREE.BackSide, transparent: true,
+                blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(6 * 1.14, 64, 64), atmoMat));
+            pair(atmoMat.uniforms.uColor.value, T.rim);
+
+            await step(38, 'MENABUR 26.000 PARTIKEL CINCIN…');
+            ringGroup = new THREE.Group(); ringGroup.rotation.z = THREE.MathUtils.degToRad(6); scene.add(ringGroup);
+            ringGeo = new THREE.BufferGeometry();
+            {
+                const pos = new Float32Array(MAX_RING * 3), rad = new Float32Array(MAX_RING), ang = new Float32Array(MAX_RING),
+                    spd = new Float32Array(MAX_RING), siz = new Float32Array(MAX_RING), mixA = new Float32Array(MAX_RING),
+                    yy = new Float32Array(MAX_RING), ph = new Float32Array(MAX_RING);
+                for (let i = 0; i < MAX_RING; i++) {
+                    const r = 8.2 + Math.pow(Math.random(), .85) * 5.3, a = Math.random() * Math.PI * 2;
+                    rad[i] = r; ang[i] = a; spd[i] = 6 / Math.pow(r, 1.5); siz[i] = rand(.05, .16);
+                    mixA[i] = clamp((r - 8.2) / 5.3 + rand(-.25, .25), 0, 1); yy[i] = rand(-.11, .11); ph[i] = Math.random() * 6.28;
+                    pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = yy[i]; pos[i * 3 + 2] = Math.sin(a) * r;
+                }
+                ringGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                ringGeo.setAttribute('aRadius', new THREE.BufferAttribute(rad, 1));
+                ringGeo.setAttribute('aAngle', new THREE.BufferAttribute(ang, 1));
+                ringGeo.setAttribute('aSpeed', new THREE.BufferAttribute(spd, 1));
+                ringGeo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+                ringGeo.setAttribute('aMix', new THREE.BufferAttribute(mixA, 1));
+                ringGeo.setAttribute('aY', new THREE.BufferAttribute(yy, 1));
+                ringGeo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+            }
+            ringMat = new THREE.ShaderMaterial({
+                vertexShader: RING_VERT, fragmentShader: RING_FRAG, transparent: true,
+                depthWrite: false, blending: THREE.AdditiveBlending,
+                uniforms: {
+                    uPhase: { value: 0 }, uPointScale: { value: 800 }, uOpacity: { value: .9 },
+                    uColA: { value: new THREE.Color(T.ringA) }, uColB: { value: new THREE.Color(T.ringB) }
+                }
+            });
+            ringPts = new THREE.Points(ringGeo, ringMat); ringPts.frustumCulled = false; ringGroup.add(ringPts);
+            pair(ringMat.uniforms.uColA.value, T.ringA); pair(ringMat.uniforms.uColB.value, T.ringB);
+
+            await step(52, 'MEMBANGUN BULAN & SABUK ASTEROID…');
+            const icoGeo = new THREE.IcosahedronGeometry(1, 2), sphGeo = new THREE.SphereGeometry(1, 40, 40);
+            const pathMat = new THREE.LineBasicMaterial({ color: new THREE.Color(T.ui), transparent: true, opacity: .16 });
+            pair(pathMat.color, 0x4ff2ff); pathMat.userData.ui = true;
+            const circle = []; for (let i = 0; i < 128; i++) { const a = i / 128 * Math.PI * 2; circle.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); }
+            const circleGeo = new THREE.BufferGeometry().setFromPoints(circle);
+            MOONDATA.forEach((d, i) => {
+                const og = new THREE.Group(); og.rotation.x = THREE.MathUtils.degToRad(d.incl); og.rotation.z = THREE.MathUtils.degToRad(d.incl * .4); scene.add(og);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: d.color, flatShading: d.type !== 'ice',
+                    roughness: d.type === 'ice' ? .25 : (d.type === 'metal' ? .32 : .9), metalness: d.type === 'metal' ? .85 : .08,
+                    emissive: new THREE.Color(T.rim), emissiveIntensity: .08
+                });
+                pair(mat.emissive, T.rim);
+                const mesh = new THREE.Mesh(d.type === 'ice' ? sphGeo : icoGeo, mat); mesh.scale.setScalar(d.r); og.add(mesh);
+                const path = new THREE.LineLoop(circleGeo, pathMat); path.scale.setScalar(d.orbit); og.add(path);
+                const body = { ...d, mesh, mat, path, orbitGroup: og, angle: Math.random() * 6.28, focusDist: d.r * 6 + 4, isMoon: true, idx: i };
+                mesh.userData.body = body; moons.push(body);
+            });
+            const planetBody = { ...PLANET, mesh: planetMesh, isMoon: false, focusDist: 20, idx: -1 };
+            planetMesh.userData.body = planetBody;
+
+            beltGroup = new THREE.Group(); scene.add(beltGroup);
+            const beltMat = new THREE.MeshStandardMaterial({ color: 0x7d7391, roughness: 1, flatShading: true });
+            belt = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.22, 0), beltMat, BELT_N);
+            {
+                const dummy = new THREE.Object3D(), col = new THREE.Color();
+                for (let i = 0; i < BELT_N; i++) {
+                    const r = rand(47, 56), a = Math.random() * 6.28;
+                    dummy.position.set(Math.cos(a) * r, rand(-1.3, 1.3), Math.sin(a) * r);
+                    dummy.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+                    dummy.scale.setScalar(rand(.4, 1.7)); dummy.updateMatrix();
+                    belt.setMatrixAt(i, dummy.matrix);
+                    belt.setColorAt(i, col.setHSL(.72 + Math.random() * .06, .18, .32 + Math.random() * .26));
+                }
+                belt.instanceMatrix.needsUpdate = true; belt.instanceColor.needsUpdate = true;
+            }
+            beltGroup.add(belt);
+            beltGroup.userData.mat = beltMat;
+
+            grid = new THREE.PolarGridHelper(48, 12, 5, 96, 0x6a5aae, 0x3a2f6e);
+            grid.material.transparent = true; grid.material.opacity = .1; scene.add(grid);
+
+            await step(68, 'MEMETAKAN 9.000 BINTANG & NEBULA…');
+            starGeo = new THREE.BufferGeometry();
+            {
+                const pos = new Float32Array(MAX_STARS * 3), siz = new Float32Array(MAX_STARS), ph = new Float32Array(MAX_STARS), col = new Float32Array(MAX_STARS * 3);
+                const c = new THREE.Color();
+                for (let i = 0; i < MAX_STARS; i++) {
+                    const r = rand(260, 520), u = Math.random() * 2 - 1, a = Math.random() * 6.28, s = Math.sqrt(1 - u * u);
+                    pos[i * 3] = r * s * Math.cos(a); pos[i * 3 + 1] = r * u; pos[i * 3 + 2] = r * s * Math.sin(a);
+                    siz[i] = rand(.5, 1.7); ph[i] = Math.random();
+                    const t = Math.random();
+                    c.set(t < .7 ? 0xdfe8ff : (t < .9 ? 0xfff0d8 : 0xffc4e8)).multiplyScalar(rand(.6, 1));
+                    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+                }
+                starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                starGeo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+                starGeo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+                starGeo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+            }
+            starMat = new THREE.ShaderMaterial({
+                vertexShader: STAR_VERT, fragmentShader: STAR_FRAG, transparent: true,
+                depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uPointScale: { value: 800 } }
+            });
+            starPts = new THREE.Points(starGeo, starMat); starPts.frustumCulled = false; scene.add(starPts);
+
+            const dustGeo = new THREE.BufferGeometry();
+            {
+                const pos = new Float32Array(DUST_N * 3), siz = new Float32Array(DUST_N), ph = new Float32Array(DUST_N);
+                for (let i = 0; i < DUST_N; i++) { pos[i * 3] = rand(-60, 60); pos[i * 3 + 1] = rand(-30, 30); pos[i * 3 + 2] = rand(-60, 60); siz[i] = rand(.04, .09); ph[i] = Math.random() * 6.28; }
+                dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                dustGeo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+                dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+            }
+            dustMat = new THREE.ShaderMaterial({
+                vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true,
+                depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uPointScale: { value: 800 }, uColor: { value: new THREE.Color(0x9fb8ff) } }
+            });
+            dustPts = new THREE.Points(dustGeo, dustMat); dustPts.frustumCulled = false; scene.add(dustPts);
+
+            const nTex = nebulaTex();
+            for (let i = 0; i < 9; i++) {
+                const m = new THREE.SpriteMaterial({
+                    map: nTex, color: new THREE.Color(T.neb[i % 2]), transparent: true,
+                    blending: THREE.AdditiveBlending, depthWrite: false, rotation: Math.random() * 6.28
+                });
+                const s = new THREE.Sprite(m);
+                const r = rand(130, 230), u = rand(-.6, .6), a = Math.random() * 6.28, q = Math.sqrt(1 - u * u);
+                s.position.set(r * q * Math.cos(a), r * u, r * q * Math.sin(a));
+                s.scale.setScalar(rand(110, 220));
+                s.userData = { base: rand(.16, .3), dir: Math.random() < .5 ? -1 : 1, ph: Math.random() * 6.28 };
+                pair(m.color, T.neb[i % 2]); m.userData.nebIdx = i % 2;
+                scene.add(s); nebulae.push(s);
+            }
+
+            await step(82, 'MENYALAKAN BINTANG INDUK…');
+            const sunPos = sunDir.clone().multiplyScalar(190);
+            sunMesh = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            sunMesh.position.copy(sunPos); scene.add(sunMesh);
+            const gTex = glowTex(), sTex = streakTex();
+            sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: gTex, color: new THREE.Color(T.sun), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .95 }));
+            sunGlow.position.copy(sunPos); sunGlow.scale.setScalar(62); scene.add(sunGlow);
+            sunStreak = new THREE.Sprite(new THREE.SpriteMaterial({ map: sTex, color: new THREE.Color(T.sun), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .4 }));
+            sunStreak.position.copy(sunPos); sunStreak.scale.setScalar(150); scene.add(sunStreak);
+            pair(sunGlow.material.color, T.sun); pair(sunStreak.material.color, T.sun);
+
+            const indMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.ui), transparent: true, opacity: .6, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+            indicator = new THREE.Mesh(new THREE.RingGeometry(1.32, 1.42, 64), indMat);
+            indicator.visible = false; scene.add(indicator);
+            pair(indMat.color, 0x4ff2ff); indMat.userData.ui = true;
+
+            await step(92, 'KALIBRASI OPTIK & POST-PROCESSING…');
+            composer = new EffectComposer(renderer);
+            composer.addPass(new RenderPass(scene, camera));
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 600), state.bloom, .55, .12);
+            composer.addPass(bloomPass);
+            composer.addPass(new OutputPass());
+
+            applyAll(); setTheme(state.theme, true); resize();
+            new ResizeObserver(resize).observe(vp);
+            addEventListener('resize', resize);
+
+            await step(100, 'OBSERVATORIUM SIAP');
+            window.__astraBooted = true;
+            await nextFrame();
+            bootEl.classList.add('hide');
+            document.body.classList.add('ready');
+            setTimeout(() => bootEl.style.display = 'none', 900);
+
+            if (reduced) { camera.position.set(20, 12, 32); controls.enabled = true; controls.autoRotate = state.autoOrbit; }
+            else introTween = { t: 0, dur: 2.4, from: new THREE.Vector3(0, 42, 120), to: new THREE.Vector3(20, 12, 32) };
+
+            clock.start();
+            renderer.setAnimationLoop(loop);
+            setTimeout(dismissHint, 9000);
+        }
+
+        /* ═══════════════ parameter live ═══════════════ */
+        function applyParam(k) {
+            const v = state[k];
+            switch (k) {
+                case 'planetScale': planetGroup.scale.setScalar(v); break;
+                case 'ringDensity': ringGeo.setDrawRange(0, Math.round(v)); break;
+                case 'ringTilt': ringGroup.rotation.x = THREE.MathUtils.degToRad(v); break;
+                case 'bloom': bloomPass.strength = v; break;
+                case 'keyLight': keyLight.intensity = v; planetMat.uniforms.uLight.value = .4 + v * .6; break;
+                case 'nebula': nebulae.forEach(s => s.material.opacity = s.userData.base * v); dustMat.uniforms.uColor.value.setScalar(0); dustMat.uniforms.uColor.value.set(0x9fb8ff); break;
+                case 'stars': starGeo.setDrawRange(0, Math.round(v)); break;
+                case 'moons': {
+                    const n = Math.round(v);
+                    moons.forEach((m, i) => { m.mesh.visible = i < n; m.path.visible = i < n && state.guides; });
+                    pickables = [planetMesh, ...moons.slice(0, n).map(m => m.mesh)];
+                    if (focused && focused.isMoon && focused.idx >= n) releaseFocus(true);
+                    if (hovered && hovered.isMoon && hovered.idx >= n) { hovered = null; $('tooltip').style.display = 'none'; }
+                    $('moonVal').textContent = n; $('moonMinus').disabled = n <= 0; $('moonPlus').disabled = n >= 6;
+                    break;
+                }
+                case 'autoOrbit': controls.autoRotate = v && !introTween; break;
+                case 'wireframe': planetMat.wireframe = v; moons.forEach(m => m.mat.wireframe = v); beltGroup.userData.mat.wireframe = v; break;
+                case 'guides': grid.visible = v; moons.forEach((m, i) => m.path.visible = v && i < Math.round(state.moons)); break;
+                case 'quality': {
+                    const cap = { rendah: 1, sedang: 1.5, tinggi: 2 }[v];
+                    const dpr = Math.min(devicePixelRatio || 1, cap);
+                    renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr); resize(); break;
+                }
+            }
+        }
+        function applyAll() { Object.keys(state).forEach(k => { if (k !== 'theme') applyParam(k); }); }
+
+        function setTheme(i, instant = false) {
+            state.theme = i; const T = THEMES[i];
+            setPair(planetMat.uniforms.uColA.value, T.A); setPair(planetMat.uniforms.uColB.value, T.B);
+            setPair(planetMat.uniforms.uColC.value, T.C); setPair(planetMat.uniforms.uRim.value, T.rim);
+            setPair(atmoMat.uniforms.uColor.value, T.rim);
+            setPair(ringMat.uniforms.uColA.value, T.ringA); setPair(ringMat.uniforms.uColB.value, T.ringB);
+            setPair(keyLight.color, T.key); setPair(rimLight.color, T.rimL);
+            setPair(sunGlow.material.color, T.sun); setPair(sunStreak.material.color, T.sun);
+            nebulae.forEach(s => setPair(s.material.color, T.neb[s.material.userData.nebIdx]));
+            moons.forEach(m => setPair(m.mat.emissive, T.rim));
+            colorPairs.forEach(p => { if (p.c.userData && p.c.userData.ui) p.t.set(T.ui); });
+            // garis orbit & indikator memakai warna UI tema
+            colorPairs.forEach(p => { if (p.c === indicator.material.color) p.t.set(T.ui); });
+            moons[0] && setPair(moons[0].path.material.color, T.ui);
+            document.documentElement.style.setProperty('--accent', T.ui);
+            document.documentElement.style.setProperty('--accent2', T.ui2);
+            if (instant) colorPairs.forEach(p => p.c.copy(p.t));
+            $('selTheme').value = String(i);
+            syncSliders();
+        }
+
+        /* ═══════════════ UI binding ═══════════════ */
+        const SLIDERS = [
+            { id: 'sScale', out: 'oScale', key: 'planetScale', fmt: v => '×' + v.toFixed(2) },
+            { id: 'sSpeed', out: 'oSpeed', key: 'orbitSpeed', fmt: v => '×' + v.toFixed(2) },
+            { id: 'sRing', out: 'oRing', key: 'ringDensity', fmt: v => (v / 1000).toFixed(1) + 'k' },
+            { id: 'sTilt', out: 'oTilt', key: 'ringTilt', fmt: v => Math.round(v) + '°' },
+            { id: 'sBloom', out: 'oBloom', key: 'bloom', fmt: v => v.toFixed(2) },
+            { id: 'sKey', out: 'oKey', key: 'keyLight', fmt: v => v.toFixed(1) },
+            { id: 'sNebula', out: 'oNebula', key: 'nebula', fmt: v => Math.round(v * 100) + '%' },
+            { id: 'sStars', out: 'oStars', key: 'stars', fmt: v => (v / 1000).toFixed(2) + 'k' }
+        ];
+        function fillSlider(el) { const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); }
+        function syncSliders() {
+            SLIDERS.forEach(s => { const el = $(s.id); el.value = state[s.key]; $(s.out).textContent = s.fmt(state[s.key]); fillSlider(el); });
+        }
+        function syncUI() {
+            syncSliders();
+            $('moonVal').textContent = Math.round(state.moons);
+            $('moonMinus').disabled = state.moons <= 0; $('moonPlus').disabled = state.moons >= 6;
+            $('selTheme').value = String(state.theme); $('selQuality').value = state.quality;
+            $('tAuto').checked = state.autoOrbit; $('tWire').checked = state.wireframe; $('tGuides').checked = state.guides;
+        }
+        SLIDERS.forEach(s => {
+            const el = $(s.id);
+            el.addEventListener('input', () => { state[s.key] = parseFloat(el.value); applyParam(s.key); $(s.out).textContent = s.fmt(state[s.key]); fillSlider(el); });
+            el.addEventListener('change', tick);
+        });
+        $('moonMinus').addEventListener('click', () => { state.moons = clamp(Math.round(state.moons) - 1, 0, 6); applyParam('moons'); tick(); });
+        $('moonPlus').addEventListener('click', () => { state.moons = clamp(Math.round(state.moons) + 1, 0, 6); applyParam('moons'); tick(); });
+        $('selTheme').addEventListener('change', e => { setTheme(parseInt(e.target.value)); tick(); });
+        $('selQuality').addEventListener('change', e => { state.quality = e.target.value; applyParam('quality'); tick(); });
+        [['tAuto', 'autoOrbit'], ['tWire', 'wireframe'], ['tGuides', 'guides']].forEach(([id, key]) => {
+            $(id).addEventListener('change', e => { state[key] = e.target.checked; applyParam(key); tick(); });
+        });
+
+        function tweenParams(targets, dur = .85) {
+            const from = {}; NUMKEYS.forEach(k => from[k] = state[k]);
+            paramTween = { from, to: targets, t: 0, dur };
+        }
+        $('btnReset').addEventListener('click', () => {
+            tweenParams({ ...DEFAULTS });
+            state.autoOrbit = DEFAULTS.autoOrbit; state.wireframe = false; state.guides = true; state.quality = DEFAULTS.quality;
+            applyParam('autoOrbit'); applyParam('wireframe'); applyParam('guides'); applyParam('quality');
+            setTheme(DEFAULTS.theme); syncUI(); sweep();
+        });
+        $('btnRandom').addEventListener('click', randomize);
+        function randomize() {
+            let t; do { t = Math.floor(Math.random() * 4); } while (t === state.theme);
+            tweenParams({
+                planetScale: rand(.7, 1.25), orbitSpeed: rand(.4, 2.2), ringDensity: rand(8000, 26000),
+                ringTilt: rand(4, 32), bloom: rand(.5, 1.6), keyLight: rand(1.2, 3.2), nebula: rand(.25, .95),
+                stars: rand(3000, 9000), moons: Math.round(rand(2, 6))
+            });
+            state.autoOrbit = true; applyParam('autoOrbit'); setTheme(t); syncUI(); sweep();
+        }
+        $('btnExport').addEventListener('click', () => { exportPending = true; });
+
+        /* ═══════════════ fokus & kartu ═══════════════ */
+        function worldRadius(b) { return b.isMoon ? b.r : 6 * state.planetScale; }
+        function showCard(b) {
+            $('cardKind').textContent = b.kind.toUpperCase();
+            $('cardKind').style.color = KINDCOL[b.kind] || 'var(--accent)';
+            $('cardName').textContent = b.name; $('cardDesc').textContent = b.desc;
+            $('stRadius').textContent = b.stats.r; $('stOrbit').textContent = b.stats.o;
+            $('stTemp').textContent = b.stats.t; $('stPeriod').textContent = b.stats.p;
+            $('card').classList.add('show');
+        }
+        function focusBody(b) {
+            focused = b; showCard(b); indicator.visible = true;
+            focusTween = { t: 0, dur: 1.1, from: camera.position.distanceTo(controls.target), to: b.focusDist };
+            ping(b.freq); dismissHint();
+        }
+        function releaseFocus(silent = false) {
+            if (!focused && !$('card').classList.contains('show')) return;
+            focused = null; $('card').classList.remove('show'); indicator.visible = false;
+            focusTween = { t: 0, dur: 1.1, from: camera.position.distanceTo(controls.target), to: 40 };
+            if (!silent) tick();
+        }
+        $('cardClose').addEventListener('click', () => releaseFocus());
+        $('releaseBtn').addEventListener('click', () => releaseFocus());
+
+        /* ═══════════════ pointer ═══════════════ */
+        function dismissHint() { $('hint').classList.add('gone'); }
+        renderer === undefined; // (placeholder dihapus saat init)
+        function bindPointer() {
+            const cv = renderer.domElement;
+            cv.addEventListener('pointermove', e => {
+                const r = vp.getBoundingClientRect();
+                pointerCX = e.clientX - r.left; pointerCY = e.clientY - r.top;
+                mouse.x = (pointerCX / r.width) * 2 - 1; mouse.y = -(pointerCY / r.height) * 2 + 1; mouseDirty = true;
+            });
+            cv.addEventListener('pointerdown', e => {
+                downX = e.clientX; downY = e.clientY; downT = performance.now();
+                if (introTween) { introTween = null; controls.enabled = true; controls.autoRotate = state.autoOrbit; }
+                focusTween = null; dismissHint();
+            });
+            cv.addEventListener('pointerup', e => {
+                if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && performance.now() - downT < 450) {
+                    const r = vp.getBoundingClientRect();
+                    mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1; mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+                    ray.setFromCamera(mouse, camera);
+                    const hit = ray.intersectObjects(pickables, false)[0];
+                    if (hit) focusBody(hit.object.userData.body);
+                }
+            });
+            cv.addEventListener('dblclick', () => { if (!hovered) releaseFocus(); });
+            cv.addEventListener('pointerleave', () => { hovered = null; $('tooltip').style.display = 'none'; mouse.set(-2, -2); });
+            controls.addEventListener('start', () => { cv.style.cursor = 'grabbing'; focusTween = null; });
+            controls.addEventListener('end', () => { cv.style.cursor = hovered ? 'pointer' : 'grab'; });
+        }
+
+        /* ═══════════════ keyboard ═══════════════ */
+        addEventListener('keydown', e => {
+            const tag = (e.target.tagName || '').toLowerCase();
+            if (e.key === 'Escape') { releaseFocus(); return; }
+            if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+            if (e.key === 'r' || e.key === 'R') randomize();
+            else if (e.key === 'e' || e.key === 'E') exportPending = true;
+            else if (e.key === 'm' || e.key === 'M') { initAudio(); setSound(!soundOn); }
+            else if (e.key === ' ') { e.preventDefault(); state.autoOrbit = !state.autoOrbit; applyParam('autoOrbit'); $('tAuto').checked = state.autoOrbit; tick(); }
+        });
+
+        /* ═══════════════ resize ═══════════════ */
+        function resize() {
+            if (!renderer) return;
+            const w = vp.clientWidth, h = vp.clientHeight;
+            if (w === 0 || h === 0) return;
+            camera.aspect = w / h; camera.updateProjectionMatrix();
+            renderer.setSize(w, h, false); composer.setSize(w, h);
+            const ps = renderer.domElement.height * .9;
+            ringMat.uniforms.uPointScale.value = ps;
+            starMat.uniforms.uPointScale.value = ps;
+            dustMat.uniforms.uPointScale.value = ps;
+        }
+
+        /* ═══════════════ loop tunggal ═══════════════ */
+        function loop() {
+            const dt = Math.min(clock.getDelta(), .05);
+            elapsed += dt; simPhase += dt * state.orbitSpeed; simDays += dt * state.orbitSpeed * 3;
+            const k = 1 - Math.exp(-4 * dt);
+
+            /* tween intro kamera */
+            if (introTween) {
+                introTween.t += dt / introTween.dur;
+                const e = easeO(clamp(introTween.t, 0, 1));
+                camera.position.lerpVectors(introTween.from, introTween.to, e);
+                if (introTween.t >= 1) { introTween = null; controls.enabled = true; controls.autoRotate = state.autoOrbit; }
+            }
+            /* tween parameter (reset/acak) */
+            if (paramTween) {
+                paramTween.t += dt / paramTween.dur;
+                const e = easeIO(clamp(paramTween.t, 0, 1));
+                NUMKEYS.forEach(key => {
+                    if (paramTween.to[key] === undefined) return;
+                    state[key] = lerp(paramTween.from[key], paramTween.to[key], e);
+                    if (key === 'moons') state[key] = Math.round(state[key]);
+                    applyParam(key);
+                });
+                syncSliders();
+                if (paramTween.t >= 1) paramTween = null;
+            }
+
+            /* animasi sistem */
+            planetMesh.rotation.y += dt * .05 * state.orbitSpeed;
+            planetMat.uniforms.uTime.value = elapsed;
+            ringMat.uniforms.uPhase.value = simPhase;
+            starMat.uniforms.uTime.value = elapsed;
+            dustMat.uniforms.uTime.value = elapsed;
+            starPts.rotation.y += dt * .002;
+            beltGroup.rotation.y += dt * .02 * state.orbitSpeed;
+            moons.forEach(m => {
+                if (!m.mesh.visible) return;
+                m.angle += dt * m.speed * state.orbitSpeed;
+                m.mesh.position.set(Math.cos(m.angle) * m.orbit, 0, Math.sin(m.angle) * m.orbit);
+                m.mesh.rotation.y += dt * .4;
+                const target = (hovered === m || focused === m) ? .5 : .08;
+                m.mat.emissiveIntensity += (target - m.mat.emissiveIntensity) * k * 2;
+            });
+            nebulae.forEach(s => {
+                s.material.rotation += dt * .005 * s.userData.dir;
+                s.position.y += Math.sin(elapsed * .05 + s.userData.ph) * dt * .4;
+            });
+            const sp = 1 + .02 * Math.sin(elapsed * 1.3);
+            sunGlow.scale.setScalar(62 * sp); sunStreak.material.rotation += dt * .01;
+
+            /* transisi warna tema */
+            colorPairs.forEach(p => p.c.lerp(p.t, k));
+
+            /* hover planet */
+            const hTarget = hovered && !hovered.isMoon ? 1 : 0;
+            planetMat.uniforms.uHover.value += (hTarget - planetMat.uniforms.uHover.value) * k * 2;
+
+            /* target mengikuti benda terfokus */
+            prevTarget.copy(controls.target);
+            if (focused) focused.mesh.getWorldPosition(tmpV); else tmpV.set(0, 0, 0);
+            controls.target.lerp(tmpV, 1 - Math.exp(-5 * dt));
+            tmpV2.copy(controls.target).sub(prevTarget);
+            camera.position.add(tmpV2);
+
+            /* tween jarak fokus */
+            if (focusTween) {
+                focusTween.t += dt / focusTween.dur;
+                const e = easeIO(clamp(focusTween.t, 0, 1));
+                const dist = lerp(focusTween.from, focusTween.to, e);
+                tmpV.copy(camera.position).sub(controls.target).normalize();
+                camera.position.copy(controls.target).addScaledVector(tmpV, dist);
+                if (focusTween.t >= 1) focusTween = null;
+            }
+            controls.update();
+
+            /* indikator fokus */
+            if (focused && indicator.visible) {
+                focused.mesh.getWorldPosition(indicator.position);
+                indicator.scale.setScalar(worldRadius(focused) * 1.5 * (1 + .04 * Math.sin(elapsed * 3)));
+                indicator.lookAt(camera.position);
+                indicator.material.opacity = .45 + .25 * Math.sin(elapsed * 3);
+            }
+
+            /* raycast hover */
+            if (mouseDirty && mouse.x > -1.5) {
+                mouseDirty = false;
+                ray.setFromCamera(mouse, camera);
+                const hit = ray.intersectObjects(pickables, false)[0];
+                const b = hit ? hit.object.userData.body : null;
+                if (b !== hovered) {
+                    hovered = b;
+                    const tt = $('tooltip');
+                    if (b) { tt.innerHTML = `${b.name} <small>· klik untuk fokus</small>`; tt.style.display = 'block'; }
+                    else tt.style.display = 'none';
+                    renderer.domElement.style.cursor = b ? 'pointer' : 'grab';
+                }
+                if (hovered) {
+                    const tt = $('tooltip');
+                    tt.style.left = clamp(pointerCX, 8, vp.clientWidth - 170) + 'px';
+                    tt.style.top = clamp(pointerCY, 34, vp.clientHeight - 10) + 'px';
+                }
+            }
+
+            composer.render();
+
+            /* ekspor PNG keadaan saat ini */
+            if (exportPending) {
+                exportPending = false;
+                const flash = $('flash'); flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+                shutter();
+                renderer.domElement.toBlob(blob => {
+                    if (!blob) return;
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `astra9-${THEMES[state.theme].slug}-${Date.now()}.png`;
+                    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                }, 'image/png');
+            }
+
+            /* HUD 4Hz */
+            frames++; hudT += dt;
+            const now = performance.now();
+            if (now - fpsT >= 500) {
+                $('hFps').textContent = Math.round(frames * 1000 / (now - fpsT));
+                frames = 0; fpsT = now;
+            }
+            if (hudT >= .25) {
+                hudT = 0;
+                const par = Math.round(state.ringDensity) + Math.round(state.stars) + DUST_N + BELT_N;
+                $('hPar').textContent = par.toLocaleString('id-ID');
+                $('hDist').innerHTML = camera.position.distanceTo(controls.target).toFixed(1).replace('.', ',') + ' <i>u</i>';
+                $('hDay').textContent = 'HARI ' + Math.floor(simDays).toLocaleString('id-ID');
+            }
+        }
+
+        /* ═══════════════ jalankan ═══════════════ */
+        (async () => {
+            try {
+                if (!window.WebGLRenderingContext) throw new Error('no-webgl');
+                await init();
+                bindPointer();
+                syncUI();
+            } catch (err) {
+                console.error(err);
+                fatal(err && err.message === 'no-webgl'
+                    ? 'PERANGKAT INI TIDAK MENDUKUNG WEBGL'
+                    : 'TERJADI KESALAHAN SAAT INISIALISASI — COBA MUAT ULANG');
+            }
+        })();
+    </script>
+</body>
+
+</html>

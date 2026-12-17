@@ -38,6 +38,17 @@ export interface UserProfile {
   namaUniversitas?: string;
 }
 
+export const SEMESTERS = [
+  "Semester 1",
+  "Semester 2",
+  "Semester 3",
+  "Semester 4",
+  "Semester 5",
+  "Semester 6",
+  "Semester 7",
+  "Semester 8",
+];
+
 export const SETTINGS_KEY = "app_settings";
 export const PROFILE_KEY = "user_profile";
 

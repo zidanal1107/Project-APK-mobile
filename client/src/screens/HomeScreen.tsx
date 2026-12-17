@@ -1,18 +1,59 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ScrollView,
   Text,
   View,
   TouchableOpacity,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
+import ExportMenu from "../components/ExportMenu";
+import {
+  exportFinanceCSV,
+  exportFinancePDF,
+  exportScheduleCSV,
+  exportSchedulePDF,
+} from "../services/exportService";
 
 export default function HomeScreen({ navigation }: any) {
   const { schedules, finances } = useApp();
   const { user } = useAuth();
+  const [exportVisible, setExportVisible] = useState(false);
+
+  const openExport = () => {
+    if (!user?.isPaid) {
+      Alert.alert(
+        "Fitur Paket Pro",
+        "Aktifkan paket AI lewat halaman Asisten untuk mengekspor data.",
+      );
+      return;
+    }
+
+    setExportVisible(true);
+  };
+
+  const handleExport = async (kind: "schedule" | "finance", format: "pdf" | "csv") => {
+    setExportVisible(false);
+
+    try {
+      if (kind === "schedule") {
+        if (format === "pdf") await exportSchedulePDF(schedules);
+        else await exportScheduleCSV(schedules);
+      } else {
+        if (format === "pdf") await exportFinancePDF(finances);
+        else await exportFinanceCSV(finances);
+      }
+    } catch (error) {
+      console.error("Gagal mengekspor data:", error);
+      Alert.alert(
+        "Gagal",
+        `Data tidak berhasil diekspor: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
 
   const displayName = user?.name || "Mahasiswa";
   const userInitial = displayName.trim().charAt(0).toUpperCase();
@@ -125,6 +166,35 @@ export default function HomeScreen({ navigation }: any) {
           </Text>
         </TouchableOpacity>
 
+        {/* Fitur Pro: Akademik & Ekspor */}
+        <View className="flex-row gap-3 mb-6">
+          <TouchableOpacity
+            onPress={() => navigation?.navigate("Academic")}
+            className="flex-1 bg-white border border-blue-200 rounded-2xl p-4 shadow-sm active:bg-blue-50"
+          >
+            <Text className="text-2xl">📊</Text>
+            <Text className="mt-2 text-sm font-bold text-blue-900">
+              Kalkulator IPK
+            </Text>
+            <Text className="mt-1 text-[11px] text-blue-600">
+              Hitung IPK & rencana studi
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={openExport}
+            className="flex-1 bg-white border border-blue-200 rounded-2xl p-4 shadow-sm active:bg-blue-50"
+          >
+            <Text className="text-2xl">📤</Text>
+            <Text className="mt-2 text-sm font-bold text-blue-900">
+              Ekspor Data
+            </Text>
+            <Text className="mt-1 text-[11px] text-blue-600">
+              Jadwal & keuangan PDF/CSV
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Ringkasan Keuangan */}
         <View className="bg-white rounded-2xl p-4 mb-6 border border-blue-100 shadow-sm">
           <View className="flex-row justify-between items-center mb-3">
@@ -162,6 +232,38 @@ export default function HomeScreen({ navigation }: any) {
           </View>
         </View>
       </ScrollView>
+
+      <ExportMenu
+        visible={exportVisible}
+        title="Ekspor Data"
+        onClose={() => setExportVisible(false)}
+        options={[
+          {
+            label: "Jadwal · PDF",
+            description: "Daftar jadwal rapi untuk dicetak",
+            icon: "📅",
+            onPress: () => void handleExport("schedule", "pdf"),
+          },
+          {
+            label: "Jadwal · CSV",
+            description: "Jadwal untuk Excel / Sheets",
+            icon: "📊",
+            onPress: () => void handleExport("schedule", "csv"),
+          },
+          {
+            label: "Keuangan · PDF",
+            description: "Laporan saldo & transaksi",
+            icon: "💰",
+            onPress: () => void handleExport("finance", "pdf"),
+          },
+          {
+            label: "Keuangan · CSV",
+            description: "Transaksi untuk Excel / Sheets",
+            icon: "📈",
+            onPress: () => void handleExport("finance", "csv"),
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }

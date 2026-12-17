@@ -18,6 +18,7 @@ interface SettingsMenuProps {
   onOpenSemester: () => void;
   onOpenPrivacy: () => void;
   onOpenAbout: () => void;
+  onOpenAcademic: () => void;
 }
 
 export default function SettingsMenu({
@@ -28,6 +29,7 @@ export default function SettingsMenu({
   onOpenSemester,
   onOpenPrivacy,
   onOpenAbout,
+  onOpenAcademic,
 }: SettingsMenuProps) {
   return (
     <>
@@ -103,6 +105,24 @@ export default function SettingsMenu({
           <Text className="text-xs font-bold text-blue-600">
             {settings.activeSemester} ›
           </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onOpenAcademic}
+          activeOpacity={0.7}
+          className="p-4 flex-row justify-between items-center border-b border-blue-50"
+        >
+          <View>
+            <Text className="text-sm font-semibold text-slate-800">
+              📊 Kalkulator IPK
+            </Text>
+
+            <Text className="text-xs text-slate-400 mt-1">
+              Hitung IPK dan rencanakan studi.
+            </Text>
+          </View>
+
+          <Text className="text-xs font-bold text-blue-600">Buka ›</Text>
         </TouchableOpacity>
 
         <View className="p-4 flex-row justify-between items-center">
