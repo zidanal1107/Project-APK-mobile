@@ -8,6 +8,10 @@ export const db = mysql.createPool({
     password: env.db.password,
     database: env.db.name,
 
+    // DATE/DATETIME dikirim sebagai string agar format tetap konsisten
+    // (YYYY-MM-DD dan HH:mm:ss) sampai ke aplikasi.
+    dateStrings: true,
+
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,

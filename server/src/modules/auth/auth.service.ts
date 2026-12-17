@@ -5,11 +5,67 @@ import type { RegisterInput, LoginInput } from "./auth.schema.js";
 import { db } from "../../database/connection.js";
 import { env } from "../../config/env.js";
 
+export type PaymentPlan = "1_bulan" | "1_tahun";
+
+export interface PaymentStatus {
+  isPaid: boolean;
+  paymentPlan: PaymentPlan | null;
+  paidUntil: string | null;
+}
+
+interface PaymentRow extends RowDataPacket {
+  payment_plan: PaymentPlan | null;
+  paid_until: Date | string | null;
+}
+
 interface UserRow extends RowDataPacket {
   id: number;
   name: string;
   email: string;
   password_hash: string;
+  payment_plan: PaymentPlan | null;
+  paid_until: Date | string | null;
+}
+
+const UNPAID_STATUS: PaymentStatus = {
+  isPaid: false,
+  paymentPlan: null,
+  paidUntil: null,
+};
+
+function parseDate(value: Date | string | null): Date | null {
+  if (!value) return null;
+
+  const date = value instanceof Date ? value : new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function toPaymentStatus(row: PaymentRow): PaymentStatus {
+  const paidUntil = parseDate(row.paid_until);
+
+  return {
+    isPaid: paidUntil !== null && paidUntil.getTime() > Date.now(),
+    paymentPlan: row.payment_plan,
+    paidUntil: paidUntil ? paidUntil.toISOString() : null,
+  };
+}
+
+export async function getPaymentStatusByUserId(
+  userId: number,
+): Promise<PaymentStatus> {
+  const [rows] = await db.execute<PaymentRow[]>(
+    `SELECT payment_plan, paid_until FROM users WHERE id = ? LIMIT 1`,
+    [userId],
+  );
+
+  const row = rows[0];
+
+  if (!row) {
+    throw new Error("USER_NOT_FOUND");
+  }
+
+  return toPaymentStatus(row);
 }
 
 function generateToken(userId: number): string {
@@ -54,6 +110,7 @@ export async function registerUser(data: RegisterInput) {
       id: userId,
       name: data.name,
       email: data.email,
+      ...UNPAID_STATUS,
     },
     token: generateToken(userId),
   };
@@ -61,7 +118,8 @@ export async function registerUser(data: RegisterInput) {
 
 export async function loginUser(data: LoginInput) {
   const [users] = await db.execute<UserRow[]>(
-    "SELECT id, name, email, password_hash FROM users WHERE email = ? LIMIT 1",
+    `SELECT id, name, email, password_hash, payment_plan, paid_until
+     FROM users WHERE email = ? LIMIT 1`,
     [data.email]
   );
 
@@ -85,6 +143,7 @@ export async function loginUser(data: LoginInput) {
       id: user.id,
       name: user.name,
       email: user.email,
+      ...toPaymentStatus(user),
     },
     token: generateToken(user.id),
   };
@@ -92,7 +151,8 @@ export async function loginUser(data: LoginInput) {
 
 export async function getUserById(userId: number) {
   const [users] = await db.execute<UserRow[]>(
-    "SELECT id, name, email FROM users WHERE id = ? LIMIT 1",
+    `SELECT id, name, email, payment_plan, paid_until
+     FROM users WHERE id = ? LIMIT 1`,
     [userId]
   );
 
@@ -106,5 +166,6 @@ export async function getUserById(userId: number) {
     id: user.id,
     name: user.name,
     email: user.email,
+    ...toPaymentStatus(user),
   };
 }

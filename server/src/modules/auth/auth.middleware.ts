@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
+import { env } from "../../config/env.js";
+
 export function authenticateToken(
   req: Request,
   res: Response,
@@ -16,7 +18,7 @@ export function authenticateToken(
   }
 
   const token = authHeader.split(" ")[1];
-  const secret = process.env.JWT_SECRET;
+  const secret = env.jwtSecret;
 
   if (!secret || !token) {
     return res.status(401).json({

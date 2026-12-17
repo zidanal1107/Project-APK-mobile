@@ -36,9 +36,12 @@ export const env = {
         name: getRequiredEnv("DB_NAME"),
     },
     geminiApiKey: getRequiredEnv("GEMINI_API_KEY"),
+    // Origin browser tidak punya trailing slash; buang supaya daftar
+    // CORS_ORIGIN tetap cocok walau ditulis dengan slash di akhir.
     corsOrigin: (process.env.CORS_ORIGIN ?? "")
         .split(",")
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
         .filter(Boolean),
     jwtSecret: getRequiredEnv("JWT_SECRET"),
+    jwtExpiresIn: process.env.JWT_EXPIRES_IN,
 }
